@@ -1,6 +1,7 @@
 import config from '../../../public/data/config.json' with { type: 'json' };
 import { buildModelData } from '../../../scripts/lib/model-data.mjs';
 import { buildMonitoringData } from '../../../scripts/lib/monitoring-data.mjs';
+import { serveLevelHistory } from './level-history.mjs';
 
 export const snapshotKey = 'latest:v1';
 export const monitoringKey = 'monitoring:v1';
@@ -69,12 +70,14 @@ function headersFor(request, env) {
   };
 }
 
-/** Visitors only read the saved snapshot; HTTP requests never trigger provider fetches. */
+/** Serve the saved crossing snapshot or a separately requested gauge history. */
 export async function serveSnapshot(request, env) {
   const headers = headersFor(request, env);
   if (!headers) return new Response('Origin not allowed', { status: 403 });
+  const path = new URL(request.url).pathname;
+  if (path === '/data/levels.json') return serveLevelHistory(request, headers);
   const reply = (value, status = 200) => new Response(request.method === 'HEAD' ? null : JSON.stringify(value), { status, headers });
-  if (new URL(request.url).pathname !== '/data/snapshot.json') return reply({ error: 'Not found' }, 404);
+  if (path !== '/data/snapshot.json') return reply({ error: 'Not found' }, 404);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
     ...headers, 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Accept',
   } });
