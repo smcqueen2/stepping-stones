@@ -112,18 +112,21 @@ const fragment = /* glsl */ `
       return vec4(0.0);
     }
 
-    // Advect several scales of evolving noise rightward. There is no tile reset
-    // or repeated stripe: neighbouring patches bend at different rates.
-    vec2 p = vUv * vec2(13.0, 43.0) - vec2(uFlowTime * 0.48, 0.0);
-    vec2 eddy = vec2(noise(p * 0.37 + vec2(0.0, uFlowTime * 0.065)),
-                     noise(p * 0.41 + vec2(17.4, -uFlowTime * 0.051)));
-    p += (eddy - 0.5) * 1.8;
-    float current = noise(p + vec2(0.0, uFlowTime * 0.11));
-    float ripple = noise(p * 2.11 + vec2(uFlowTime * 0.071, 8.3));
-    float detail = noise(p * 4.37 - vec2(12.7, uFlowTime * 0.093));
+    // Sample upstream as time advances so ripples carry the painted surface to the right.
+    vec2 p = vUv * vec2(13.0, 43.0) - vec2(uFlowTime * 0.85, 0.0);
+    float bend = noise(p * 0.37 + vec2(0.0, uFlowTime * 0.035)) - 0.5;
+    p.y += bend * 1.7;
+    float current = noise(p);
+    float ripple = noise(p * 2.11 + vec2(0.0, 8.3 + uFlowTime * 0.04));
+
+    // Stretched highlights make the current readable. The finer streaks near
+    // the far bank travel more slowly across the picture than in the foreground.
+    float nearStreak = noise(p * vec2(1.15, 2.65) + vec2(4.1, -6.7));
+    float farStreak = noise(vUv * vec2(16.0, 145.0) + vec2(9.8 - uFlowTime * 0.58, bend * 1.8));
+    float streak = mix(nearStreak, farStreak, smoothstep(0.04, 0.31, vUv.y));
 
     vec2 displacement = vec2((current - 0.5) * 22.0 + (ripple - 0.5) * 8.0,
-                             (ripple - 0.5) * 5.0 + (detail - 0.5) * 2.0)
+                             (ripple - 0.5) * 5.0 + (streak - 0.5) * 2.0)
                         / vec2(1672.0, 941.0);
     vec2 displacedUv = clamp(vUv + displacement * mask, 0.0, 1.0);
     // Never pull a stone or the bank into the moving water when sampling.
@@ -135,8 +138,9 @@ const fragment = /* glsl */ `
     float highSourceWater = smoothstep(0.05, 0.95, texture2D(uMask, displacedUv).g);
     vec2 highUv = mix(vUv, displacedUv, highSourceWater);
     paint = mix(paint, texture2D(uHighWater, highUv).rgb, uWaterCover);
-    float light = (ripple - 0.5) * 0.055 + (detail - 0.5) * 0.025;
-    paint += vec3(0.85, 0.91, 0.87) * light * sourceWater;
+    float sheen = smoothstep(0.43, 0.79, streak) - 0.27;
+    float light = sheen * 0.115 + (ripple - 0.5) * 0.042;
+    paint += vec3(0.85, 0.91, 0.87) * light * mix(sourceWater, highSourceWater, uWaterCover);
     return vec4(paint, mask);
   }
 
