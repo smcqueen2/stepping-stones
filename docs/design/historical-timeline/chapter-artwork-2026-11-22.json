@@ -1,0 +1,51 @@
+{
+  "generatedOn": "2026-11-22",
+  "tool": "Built-in image_gen",
+  "delivery": "1024×576 WebP at quality 84. Design previews at 448×252, quality 58. Processing resized and converted the generated masters.",
+  "assets": [
+    {
+      "key": "lancaster-hall-v1",
+      "chapter": "lancaster",
+      "masterFile": "exec-dca43035-4f6a-47ea-9a9e-e42483d348a2.png",
+      "path": "assets/lancaster-hall-v1.webp",
+      "preview": "assets/previews/lancaster-hall-v1.webp",
+      "styleReference": "assets/courthouse-v1.webp",
+      "historicalReference": "Cadw building record 21793 and the Ralegh Radford guide",
+      "interpretation": "The hall remains support the subject. The room, writing table and contents are imagined.",
+      "prompt": "Paint one wide 16:9 editorial watercolour on ivory cold-pressed paper for the Ogmore history timeline. Attached illustration is a STYLE reference only: match translucent pigment washes, warm natural colours and irregular paper grain, with an original scene and composition. Keep the key subject at upper-middle/right and leave the lower-left quiet for browser caption. No visible text, border, watermark or panels. Subject: an imagined late-13th-century interior of the modest stone hall within Ogmore Castle, Wales, for a chapter about inheritance and estate administration. A low long rectangular stone room as suggested by the documented inner hall remains, simple oak roof rafters, limewashed local grey limestone, a small deep-set opening giving a little grey daylight. On the right a plain oak table with a rolled unmarked parchment, quill and a small uninscribed reddish wax seal, an ordinary working space. Angled view from inside the hall with receding roof timbers and a soft dim stone foreground. Use rich warm umber with cool slate shadows and a little daylight. Avoid monumental gothic vaults, rose windows, Tudor dress, banners, heraldry, portraits, identifiable people, named documents and staged ceremonies. No river or castle exterior in frame."
+    },
+    {
+      "key": "merthyr-mawr-house-v1",
+      "chapter": "estate",
+      "masterFile": "exec-838e4323-b7fe-45f9-ae67-01002de8dafe.png",
+      "path": "assets/merthyr-mawr-house-v1.webp",
+      "preview": "assets/previews/merthyr-mawr-house-v1.webp",
+      "styleReference": "assets/courthouse-v1.webp",
+      "historicalReference": "Cadw building record 11323 and registered landscape park record 204",
+      "interpretation": "The two-storey entrance front, hipped roof and porch follow the written listing. The view and finer details are interpreted.",
+      "prompt": "Paint one wide 16:9 editorial watercolour on ivory cold-pressed paper for the Ogmore history timeline. Attached illustration is a STYLE reference only: match translucent pigment washes, warm natural colours and irregular paper grain, with an original scene and composition. Keep the key subject at upper-middle/right and leave the lower-left quiet for browser caption. No visible text, border, watermark or panels. Subject: Merthyr Mawr House in its wooded park, a late Georgian Welsh country residence begun in 1806, seen three-quarter on from the north with the entrance front dominant. Use Cadw's textual building description: compact pale ashlar limestone villa with two storeys, a symmetrical five-bay north entrance front, plain small-paned sash windows, slate hipped roof with wide eaves and stone chimney stacks, and a very modest central porch with exactly two Tuscan columns and a horizontal entablature. No pediment, no long colonnade, no west cast-iron veranda, no pompous palace or towers. Lower service wing partially screened by trees if visible. Put the house on the upper middle-right above softly rolling park lawn and a gently curving pale path or short gravel drive, framing trees, clear soft morning light. This is a historically informed interpretive study rather than a measured historical reconstruction. No modern objects or people."
+    },
+    {
+      "key": "warren-survey-v1",
+      "chapter": "rifle-range",
+      "masterFile": "exec-4a5f40d0-f7c5-455a-87d8-da8a044006ae.png",
+      "path": "assets/warren-survey-v1.webp",
+      "preview": "assets/previews/warren-survey-v1.webp",
+      "styleReference": "assets/dunes.webp",
+      "historicalReference": "Coflein NPRN 420030 and Heneb HER 02551m",
+      "interpretation": "The original map record inspired the fieldwork still life. The field sheet and objects are illustrative.",
+      "prompt": "Paint one wide 16:9 editorial watercolour on ivory cold-pressed paper for the Ogmore history timeline. Attached illustration is a STYLE reference only: match translucent pigment washes, warm natural colours and irregular paper grain, with an original scene and composition. Keep the key subject at upper-middle/right and leave the lower-left quiet for browser caption. No visible text, border, watermark or panels. Subject: a nineteenth-century surveying still life about the Ordnance Survey evidence for the Merthyr Mawr Warren volunteer range in 1877. Look from slightly above at an understated folded blank-edged field sheet with a small loose pencil sketch of wind-shaped dunes, a stubby wood pencil, and a small closed or unmarked brass pocket compass resting on dark olive fabric on a sandy rise. Objects on central-right, across about half the image; sparse grass and soft ochre dune ridges behind, with a muted warm overcast sky and no coast or river visible. The painting should read as an imagined fieldwork vignette, not a map replica. No letters, digits, compass lettering, map grid, arrows, official markings, label, targets, weapons, people, flags or modern objects. Let the linen texture and subtle paper shadows add depth without making it photoreal."
+    },
+    {
+      "key": "warren-dune-slack-v1",
+      "chapter": "nature",
+      "masterFile": "exec-e08732eb-f338-4a09-9391-5a15014613f2.png",
+      "path": "assets/warren-dune-slack-v1.webp",
+      "preview": "assets/previews/warren-dune-slack-v1.webp",
+      "styleReference": "assets/dunes.webp",
+      "historicalReference": "Natural Resources Wales Sands of LIFE account of dune restoration at Merthyr Mawr",
+      "interpretation": "The pool and bare sand illustrate habitat features. The painting uses an imagined viewpoint.",
+      "prompt": "Paint one wide 16:9 editorial watercolour on ivory cold-pressed paper for the Ogmore history timeline. Attached illustration is a STYLE reference only: match translucent pigment washes, warm natural colours and irregular paper grain, with an original scene and composition. Keep the key subject at upper-middle/right and leave the lower-left quiet for browser caption. No visible text, border, watermark or panels. Subject: a Merthyr Mawr Warren dune slack habitat study inspired by Natural Resources Wales' dune conservation project. A close, low viewpoint beside a shallow seasonal pool in a depression BETWEEN the dunes, with pale exposed sand around its shoreline, small tufts of wetland rushes and a few marram clumps higher on dune slopes. A little clear teal-blue water with faint reflections in centre-right, middle-ground sand pockets and living dune grass behind, gentle fine washes and fresh muted spring greens, warm sand and pale blue-grey. Intimate and enclosed rather than a panoramic coastline, with no sea or flowing river, no buildings or castle, no trail signs, machinery, people, large trees, animals or fabricated intervention features. Key features visible near centre-right even in a crop."
+    }
+  ]
+}

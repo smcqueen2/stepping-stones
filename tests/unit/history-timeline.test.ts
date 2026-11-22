@@ -41,6 +41,8 @@ afterEach(() => { dispose(); vi.restoreAllMocks(); vi.unstubAllGlobals(); docume
 
 it('renders all chapters in normal reading order with their artwork, AI labels, notes and sources', () => {
   expect(articles).toHaveLength(content.milestones.length);
+  const paintings = articles.map(article => article.querySelector('img')!.src);
+  expect(new Set(paintings).size).toBe(articles.length);
   expect(host.querySelector('.history-track, .history-controls')).toBeNull();
   expect(host.querySelector('select')).toBeNull();
   content.milestones.forEach((milestone, index) => {

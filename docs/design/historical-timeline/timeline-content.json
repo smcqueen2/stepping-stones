@@ -1,6 +1,6 @@
 {
   "researchedOn": "2026-11-11",
-  "artworkReviewedOn": "2026-11-13",
+  "artworkReviewedOn": "2026-11-22",
   "sources": {
     "castle": {"name":"Cadw · Ogmore Castle","url":"https://cadw.gov.wales/visit/places-to-visit/ogmore-castle"},
     "listing": {"name":"Cadw · castle record 21793","url":"https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?id=21793"},
@@ -13,9 +13,11 @@
     "mill": {"name":"Coflein · medieval fulling mill","url":"https://coflein.gov.uk/en/sites/414237"},
     "candleston": {"name":"Cadw · Candleston Castle GM095","url":"https://cadwpublic-api.azurewebsites.net/reports/sam/FullReport?id=2243&lang=en"},
     "park": {"name":"Cadw · Merthyr Mawr landscape park","url":"https://cadwpublic-api.azurewebsites.net/reports/parkgarden/FullReport?id=204"},
+    "merthyrHouse": {"name":"Cadw · Merthyr Mawr House record 11323","url":"https://cadwpublic-api.azurewebsites.net/reports/listedbuilding/FullReport?id=11323"},
     "guardianship": {"name":"Welsh Government · guardianship record","url":"https://www.gov.wales/sites/default/files/publications/2023-10/atisn18924.pdf"},
     "reserve": {"name":"Visit Wales · Merthyr Mawr Warren","url":"https://www.visitwales.com/attraction/nature-or-wildlife/merthyr-mawr-warren-national-nature-reserve-549661"},
     "nrw": {"name":"NRW · reserve management, 2020","url":"https://naturalresourceswales.gov.uk/about-us/news-and-blogs/news/2020-eu-funded-project-news-releases/change-to-management-of-merthyr-mawr-national-nature-reserve/?lang=en"},
+    "duneRestoration": {"name":"NRW · Merthyr Mawr dune restoration","url":"https://naturalresourceswales.gov.uk/about-us/news-and-blogs/news/2020-eu-funded-project-news-releases/crucial-work-to-revitalise-the-merthyr-mawr-sand-dunes/?lang=en"},
     "agreement": {"name":"Estate agent · conservation agreement, 2023","url":"https://www.coark.com/news/merthyr-mawr-conservation-project/"},
     "radford": {"name":"C. A. Ralegh Radford · official guide, 1974 reprint","url":"https://www.peoplescollection.wales/sites/default/files/chs02965OgmoreCastlehistory1974_0.pdf"},
     "legends": {"name":"Visit Wales · legends workshop pack, 2016","url":"https://businesswales.gov.wales/sites/business-wales/files/tourism/Nov%202016%20-%20YoL%20session%20-%20LEGENDS%20PACK%20-%20VISIT%20WALES%20%28Margam%20Day%29.pdf"},
@@ -25,6 +27,7 @@
     "teiloChurch": {"name":"Church in Wales · St Teilo, Merthyr Mawr","url":"https://heritage.churchinwales.org.uk/CHR/ChurchDetails.aspx?id=2956"},
     "oldStar": {"name":"Coflein · Old Star Cottage NPRN 19537","url":"https://coflein.gov.uk/en/sites/19537"},
     "rifleRange": {"name":"Coflein · volunteer rifle range NPRN 420030","url":"https://coflein.gov.uk/en/sites/420030"},
+    "rifleRangeHer": {"name":"Heneb · volunteer rifle range HER 02551m","url":"https://archwilio.org.uk/her/chi3/report/page.php?watprn=GGAT02551m"},
     "trevelyan": {"name":"Marie Trevelyan · folklore, 1909, pp. 200–201","url":"https://archive.org/details/afl2317.0001.001.umich.edu/page/200/mode/2up"},
     "medievalHeritage": {"name":"Medieval Heritage · plans & historical reconstructions","url":"https://medievalheritage.eu/en/main-page/heritage/wales/ogmore-castle/"},
     "courthousePhoto": {"name":"Joseph French · courthouse reference photograph","url":"https://commons.wikimedia.org/wiki/File:The_courthouse,_Ogmore_Castle_-_geograph.org.uk_-_8414474.jpg"},
@@ -52,6 +55,22 @@
     "inner-ward-v1": {
       "text":"AI-generated watercolour adaptation of Ogmore Castle (4842) by Nilfanion, photographed in 2013 with support from Wikimedia UK. Framing and painting style have been changed, and the bench and marker omitted. The reference and this adaptation are offered under CC BY-SA 4.0. This is a present-day-inspired study, not a record of the 1928 guardianship event.",
       "sources":["innerWardPhoto","ccBySa4"]
+    },
+    "lancaster-hall-v1": {
+      "text":"Cadw identifies a long hall inside the castle walls. The painting imagines its interior and uses a writing table to suggest estate administration. The roof, furnishings and papers are artistic interpretations.",
+      "sources":[]
+    },
+    "merthyr-mawr-house-v1": {
+      "text":"The painting takes its cues from Cadw's description of the Georgian entrance front, with its limestone walls, hipped slate roof and two-column porch. The grounds and architectural details are interpreted.",
+      "sources":["merthyrHouse"]
+    },
+    "warren-survey-v1": {
+      "text":"A field sketch and surveyor's kit evoke the map evidence that records the range. The sketch is illustrative. Coflein and Heneb describe the original 1877 Ordnance Survey record.",
+      "sources":["rifleRangeHer"]
+    },
+    "warren-dune-slack-v1": {
+      "text":"A dune slack is a low hollow between dunes that can hold water. The scene illustrates this habitat and the patches of bare sand that Natural Resources Wales sought to restore at Merthyr Mawr.",
+      "sources":["duneRestoration"]
     }
   },
   "milestones": [
@@ -91,11 +110,11 @@
       "dateNote":"The early 13th century is an architectural phase; the precise construction years remain uncertain. The illustrated crossing is a medieval interpretation: its founding year and original arrangement are unknown.","sources":["listing","castle","stones"]
     },
     {
-      "id":"lancaster","date":"Late 1200s","shortDate":"Late 1200s","category":"Inheritance and influence","image":"stone-castle","artLabel":"AI generated · estimated castle & crossing, c.1250–1300",
+      "id":"lancaster","date":"Late 1200s","shortDate":"Late 1200s","category":"Inheritance and influence","image":"lancaster-hall-v1","artLabel":"AI generated · imagined medieval hall interior",
       "title":"An inheritance reaches Lancaster.",
       "summary":"Maud de Chaworth's marriage to Henry of Lancaster links Ogmore to a powerful new family. The castle's role increasingly centres on the administration of its lordship, as well as its defences.",
       "context":"The official Radford guide gives 1297 for the marriage; Cadw and Coflein give 1298. The inheritance joins Ogmore to the Lancaster family's estates. Coflein records the castle's later connection with the Crown in 1399, extending that story beyond the family marriage.",
-      "dateNote":"The sources differ between 1297 and 1298; the timeline uses the broader period. The illustrated crossing is a medieval interpretation: its founding year and original arrangement are unknown.","sources":["radford","listing","coflein","stones"]
+      "dateNote":"The sources differ between 1297 and 1298, so the timeline uses the broader period.","sources":["radford","listing","coflein"]
     },
     {
       "id":"candleston","date":"1300s","shortDate":"1300s","category":"A fortified home","image":"candleston-v1","artLabel":"AI generated · Candleston ruins, present-day-inspired study",
@@ -126,18 +145,18 @@
       "dateNote":"1803 anchors continued use; the date of a final hearing is uncertain.","sources":["coflein"]
     },
     {
-      "id":"estate","date":"1806–09","shortDate":"1806–09","category":"Merthyr Mawr","image":"dunes","artLabel":"AI generated · Merthyr Mawr landscape study",
+      "id":"estate","date":"1806–09","shortDate":"1806–09","category":"Merthyr Mawr","image":"merthyr-mawr-house-v1","artLabel":"AI generated · interpretive study of Merthyr Mawr House",
       "title":"A new estate shapes the valley.",
       "summary":"Merthyr Mawr House is built for Sir John Nicholl. The landscape park develops around it through the early 19th century, adding another layer to the valley's paths, gardens, woodland and agricultural setting.",
       "context":"Cadw dates the house to 1806–09 and describes the park's design and planting between 1806 and 1838, much of it after completion of the house. The registered landscape also preserves evidence of an earlier estate, bringing several centuries of land use together in the wider valley.",
       "dateNote":"House-building dates are distinguished from the longer creation of the park.","sources":["park"]
     },
     {
-      "id":"rifle-range","date":"Recorded in 1877","shortDate":"1877","category":"The working Warren","image":"dunes","artLabel":"AI generated · present-day-inspired Warren landscape study",
+      "id":"rifle-range","date":"Recorded in 1877","shortDate":"1877","category":"The working Warren","image":"warren-survey-v1","artLabel":"AI generated · imagined field sketch and surveyor’s kit",
       "title":"Rifle practice among the dunes.",
       "summary":"The Warren also held a place for target practice. RCAHMW identifies a volunteer rifle range west of Candleston on an Ordnance Survey map dated 1877, adding a military-training chapter to this changing landscape.",
       "context":"The map shows an 800-yard range running roughly north-north-east to south-south-west, with targets at the north end. RCAHMW notes that some mapped firing points fall behind high dunes, so their practical use is uncertain. The range is absent from the 1899 map; the record suggests a later replacement farther west.",
-      "dateNote":"1877 dates the map evidence, not the range's opening. The reviewed records do not securely identify the volunteer unit. The painting is a landscape study, not a reconstruction of the range.","sources":["rifleRange"]
+      "dateNote":"The map records the range in 1877. Its opening date and the volunteer unit are uncertain.","sources":["rifleRange"]
     },
     {
       "id":"care","date":"1 August 1928","shortDate":"1928","category":"Conservation begins","image":"inner-ward-v1","artLabel":"AI generated · inner-ward remains, present-day study",
@@ -147,7 +166,7 @@
       "dateNote":"An exact date confirmed by the Welsh Government's guardianship record.","sources":["guardianship","castle"]
     },
     {
-      "id":"nature","date":"2020–23","shortDate":"2020–23","category":"The wider landscape today","image":"dunes","artLabel":"AI generated · present-day-inspired dune landscape study",
+      "id":"nature","date":"2020–23","shortDate":"2020–23","category":"The wider landscape today","image":"warren-dune-slack-v1","artLabel":"AI generated · dune wetland habitat study",
       "title":"Care reaches beyond the castle.",
       "summary":"NRW's reserve-management lease ends in 2020, returning responsibility to Merthyr Mawr Estate. A new conservation agreement is reported in 2023, bringing the Estate and NRW together in caring for the Warren's habitats.",
       "context":"NRW announced the lease's end on 31 December 2020 and plans for a nature reserve agreement. The Estate's land agent reported the new agreement in July 2023, with direct Estate management and NRW advice and monitoring. Conservation grazing, habitat work and invasive-species control are part of this landscape's recent story.",

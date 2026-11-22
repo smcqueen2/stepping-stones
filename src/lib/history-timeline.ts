@@ -13,6 +13,10 @@ const paintings: Record<string, string> = {
   'entrance-v1': new URL('../../docs/design/historical-timeline/assets/entrance-v1.webp', import.meta.url).href,
   'courthouse-v1': new URL('../../docs/design/historical-timeline/assets/courthouse-v1.webp', import.meta.url).href,
   'inner-ward-v1': new URL('../../docs/design/historical-timeline/assets/inner-ward-v1.webp', import.meta.url).href,
+  'lancaster-hall-v1': new URL('../../docs/design/historical-timeline/assets/lancaster-hall-v1.webp', import.meta.url).href,
+  'merthyr-mawr-house-v1': new URL('../../docs/design/historical-timeline/assets/merthyr-mawr-house-v1.webp', import.meta.url).href,
+  'warren-survey-v1': new URL('../../docs/design/historical-timeline/assets/warren-survey-v1.webp', import.meta.url).href,
+  'warren-dune-slack-v1': new URL('../../docs/design/historical-timeline/assets/warren-dune-slack-v1.webp', import.meta.url).href,
 };
 const sources: Record<string, { name: string; url: string }> = content.sources;
 const artworkNotes: Record<string, { text: string; sources: string[] }> = content.artworkNotes;
