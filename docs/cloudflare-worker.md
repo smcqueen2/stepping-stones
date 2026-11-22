@@ -6,7 +6,7 @@ Prepared 8 November 2026; proof-of-concept setup selected 9 November; two-job de
 
 1. At minutes **00, 15, 30 and 45 UTC**, two independent Cron handlers run: `stepping-stones-data` calculates the model/forecast, and private `stepping-stones-monitoring` reads local gauges and official warnings.
 2. Each job saves one record in the same classic KV namespace: `latest:v1` for the model and `monitoring:v1` for monitoring and the warning cache.
-3. The unchanged public `/data/snapshot.json` endpoint combines the records into the existing response format, retaining independent section/source clocks. Visits never trigger NRW/Open-Meteo requests.
+3. The public `/data/snapshot.json` endpoint combines the saved records, retaining independent section/source clocks. Loading the page reads this snapshot. The expanded water tiles request wider history separately when a visitor selects a range.
 
 The configured expression is `*/15 * * * *`. This is 96 scheduled attempts per job per day (192 total), not a promise that data is always exactly fifteen minutes old. Source reporting, Cron execution and cache propagation add delay. All existing source timestamps and expiry rules remain in effect.
 
@@ -137,7 +137,15 @@ To roll back: clear both repository variables and run the Pages workflow to rebu
 - Model and monitoring generation run independently. A good warning update can publish while the model is unavailable. If a pipeline fails, its previous payload/config and original timestamps are retained, without being made artificially recent. If both fail, no new snapshot is written.
 - The Worker reads prior storage before refreshing. An unreadable/unrecognised stored snapshot aborts the update instead of overwriting last-known warnings blindly.
 - The endpoint reads two independent records in one request; it is not an atomic cross-job snapshot. Each job owns its key. Source/section clocks identify old data, and KV propagation can temporarily expose different versions. The existing combined record remains readable during migration, and its warning cache is copied forward until the monitoring job can use its separate record.
-- HTTP responses are read-only, use `Cache-Control: no-store`, expose explicit public fields, and never serialise environment secrets or internal provider errors. The secret is only sent in the documented NRW request header.
+- Snapshot responses are read-only, use `Cache-Control: no-store`, and expose explicit public fields. The NRW warning secret is sent only in the documented warning request header.
+
+### Expanded tile history
+
+`GET /data/levels.json?gauge=river&range=1w` uses the same public origin allow-list as the snapshot. The two allowed sources are NRW Keepers Lodge (parameter 64, metres on the gauge scale) and Newport (parameter 10254, metres above Ordnance Datum). The 12-hour chart comes from the snapshot. The wider ranges cover 24 hours, 7 days, 30 days and 365 days. Both NRW graph feeds returned readings across all four intervals when tested on 22 November 2026. Actual coverage depends on gauge availability.
+
+The Worker streams JSON from a fixed NRW endpoint with a 15-second timeout. Windows end on the previous quarter-hour boundary so repeated requests can share the same upstream cache URL. The browser caches successful requests for up to five minutes. The browser plots observations for the day and week views, then uses six-hour and 24-hour extrema for the month and year. Empty periods remain gaps. This route uses no warning credentials, storage writes or scheduled refresh jobs.
+
+The normal Vite dev server serves the same route for local review. Release the Worker route before the updated Pages build so the wider range buttons work on launch.
 - The existing independent warning verification expiry, per-gauge freshness, unknown/withdrawn handling and last-known-warning advice continue unchanged. Root `refreshedAt` does not replace any section's observation/check time.
 - Provider calls retain their existing timeouts. Scheduled work uses actual execution time rather than backdating to a delayed scheduled event.
 - The Worker's global-cache propagation and scheduled polling make this a periodically refreshed information service. The official NRW links remain the authoritative place to check warnings.

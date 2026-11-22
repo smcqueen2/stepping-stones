@@ -146,8 +146,16 @@
               <div id="river-details" class="tile-content" hidden>
                 <p id="river-glance-source" class="water-level-source">Keepers Lodge · River Ewenny</p>
                 <p id="water-level-age" class="water-level-source">Checking…</p>
+                <div class="level-graph-ranges" data-level-history="river" role="group" aria-label="River history range" hidden>
+                  <button type="button" data-range="12h" aria-label="12 hours" aria-pressed="true">12h</button>
+                  <button type="button" data-range="1d" aria-label="1 day" aria-pressed="false">1d</button>
+                  <button type="button" data-range="1w" aria-label="1 week" aria-pressed="false">1w</button>
+                  <button type="button" data-range="1m" aria-label="1 month" aria-pressed="false">1mo</button>
+                  <button type="button" data-range="1y" aria-label="1 year" aria-pressed="false">1y</button>
+                </div>
                 <div id="river-level-graph" class="level-graph" data-available="false"><p class="level-graph-empty">Loading recent levels…</p></div>
-                <p id="water-level-note" class="water-level-note"><a href="https://rivers-and-seas.naturalresources.wales/" target="_blank" rel="noopener noreferrer">NRW gauge history</a> · past 12 hours. Levels are measured at the gauge, not over the stones.</p>
+                <div id="river-historical-graph" class="level-graph" hidden></div>
+                <p id="water-level-note" class="water-level-note"><a href="https://rivers-and-seas.naturalresources.wales/Station/4099" target="_blank" rel="noopener noreferrer">NRW gauge history</a> · Levels are measured at the gauge, not over the stones.</p>
               </div>
             </section>
             <section id="water-level-tide" class="water-level tide-timing" data-available="false" aria-labelledby="tide-tile-title">
@@ -163,7 +171,15 @@
                 </button>
               </div>
               <div id="tide-details" class="tile-content" hidden>
+                <div class="level-graph-ranges" data-level-history="tide" role="group" aria-label="Tide history range" hidden>
+                  <button type="button" data-range="12h" aria-label="12 hours" aria-pressed="true">12h</button>
+                  <button type="button" data-range="1d" aria-label="1 day" aria-pressed="false">1d</button>
+                  <button type="button" data-range="1w" aria-label="1 week" aria-pressed="false">1w</button>
+                  <button type="button" data-range="1m" aria-label="1 month" aria-pressed="false">1mo</button>
+                  <button type="button" data-range="1y" aria-label="1 year" aria-pressed="false">1y</button>
+                </div>
                 <div id="tide-level-graph" class="level-graph" data-available="false"><p class="level-graph-empty">Loading recent levels…</p></div>
+                <div id="tide-historical-graph" class="level-graph" hidden></div>
                 <p class="water-level-note">Tide times are coastal estimates. River flow also affects the crossing.<br><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> / <a href="https://doi.org/10.48670/moi-00016" target="_blank" rel="noopener noreferrer">Copernicus Marine</a></p>
               </div>
             </section>

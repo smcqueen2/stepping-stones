@@ -6,10 +6,15 @@ import { installNavigation } from './lib/navigation';
 import { installHistoryLoader } from './lib/history-loader';
 import { installCommunityReports } from './lib/community-reports';
 import type { ForecastPayload } from './lib/types';
-import { loadData } from './lib/data-source';
+import { dataEndpoint, loadData } from './lib/data-source';
 import { installSceneTiles } from './lib/scene-tiles';
+import { installLevelHistory } from './lib/level-history';
 
 const disposeTiles = installSceneTiles();
+const snapshotEndpoint = dataEndpoint(import.meta.env.VITE_DATA_ENDPOINT);
+const historyEndpoint = import.meta.env.DEV ? '/data/levels.json'
+  : snapshotEndpoint && new URL('/data/levels.json', snapshotEndpoint).href;
+const disposeLevelHistory = installLevelHistory(historyEndpoint);
 
 const forecastClock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
@@ -151,6 +156,7 @@ import.meta.hot?.dispose(() => {
   document.removeEventListener('visibilitychange', syncData);
   disposeNavigation();
   disposeTiles();
+  disposeLevelHistory();
   disposeHistory();
   disposeReports();
   outlook.dispose();

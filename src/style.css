@@ -119,6 +119,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .tide-timing[data-available="false"] .tide-status { color: var(--muted); }
 .water-level-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--card-border); font-size: 10px; line-height: 1.6; color: var(--muted); }
 .water-level .level-graph { margin-top: 12px; }
+.level-graph-ranges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.level-graph-ranges button { min-width: 34px; min-height: 30px; padding: 3px 5px; border: 1px solid var(--card-border); border-radius: 4px; background: transparent; font-size: 11px; }
+.level-graph-ranges button[aria-pressed='true'] { color: var(--card); background: var(--ink); border-color: var(--ink); }
+.level-graph-ranges button:not([aria-pressed='true']):hover { background: var(--bg); }
 .level-graph svg { display: block; width: 100%; height: 54px; overflow: visible; }
 .level-graph[data-reference='all-year'] svg { height: 76px; }
 .level-graph-plot { position: relative; }
