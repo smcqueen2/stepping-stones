@@ -3,6 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      {
+        const preferenceKey = 'ogmore-theme';
+        const root = document.documentElement;
+        let saved;
+        try { saved = localStorage.getItem(preferenceKey); } catch { /* Storage is optional. */ }
+        // Apply the initial theme before the page paints.
+        root.dataset.theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+
+        document.addEventListener('DOMContentLoaded', () => {
+          const button = document.getElementById('theme-toggle');
+          const label = button.querySelector('.theme-toggle-label');
+          function updateButton() {
+            const next = root.dataset.theme === 'dark' ? 'Light' : 'Dark';
+            label.textContent = next;
+            button.setAttribute('aria-label', `Switch to ${next} theme`);
+          }
+          updateButton();
+          button.hidden = false;
+          button.addEventListener('click', () => {
+            const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            root.dataset.theme = next;
+            updateButton();
+            try { localStorage.setItem(preferenceKey, next); } catch { /* The theme still works for this visit. */ }
+          });
+        }, { once: true });
+      }
+    </script>
     <meta
       name="description"
       content="Community guidance for crossing the Ogmore stepping stones near Ogmore Castle."
@@ -22,6 +52,10 @@
           <span class="location-label">Ogmore-by-Sea · Wales</span>
           <a href="#history" data-open-page>History</a>
           <a href="#about" data-open-page>About</a>
+          <button id="theme-toggle" class="theme-toggle" type="button" hidden>
+            <span class="theme-toggle-icon" aria-hidden="true"></span>
+            <span class="theme-toggle-label">Dark</span>
+          </button>
         </nav>
       </div>
     </header>

@@ -35,6 +35,7 @@ const deviceStorageKey = 'ogmore-observation-device-v1';
 const pendingStorageKey = 'ogmore-observation-pending-v1';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const refreshMs = 60_000;
+const siteTheme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 
 export function installCommunityReports({ endpoint: configuredEndpoint = import.meta.env.VITE_REPORTS_ENDPOINT,
   fetcher = fetch }: { endpoint?: string; fetcher?: typeof fetch } = {}): () => void {
@@ -59,6 +60,7 @@ export function installCommunityReports({ endpoint: configuredEndpoint = import.
   let lastAttempt = 0;
   let widgetId: string | undefined;
   let widgetKey: string | undefined;
+  let widgetTheme: ReturnType<typeof siteTheme> | undefined;
   let requestId: string | undefined;
   let deviceId: string | undefined;
   let requestCondition: number | undefined;
@@ -121,11 +123,18 @@ export function installCommunityReports({ endpoint: configuredEndpoint = import.
     try {
       const api = await loadTurnstile();
       if (disposed || !summary) return;
-      if (widgetId && widgetKey === summary.siteKey) { api.reset(widgetId); return; }
-      if (widgetId) api.remove(widgetId);
+      const theme = siteTheme();
+      if (widgetId && widgetKey === summary.siteKey && widgetTheme === theme) { api.reset(widgetId); return; }
+      if (widgetId) {
+        api.remove(widgetId);
+        widgetId = undefined;
+        token = '';
+        updateButton();
+      }
       widgetKey = summary.siteKey;
+      widgetTheme = theme;
       // Compact also fits the 320px phone dialog if a visible challenge becomes necessary.
-      widgetId = api.render(widget!, { sitekey: summary.siteKey, action: 'stone_observation', size: 'compact', appearance: 'interaction-only',
+      widgetId = api.render(widget!, { sitekey: summary.siteKey, action: 'stone_observation', size: 'compact', appearance: 'interaction-only', theme,
         callback: (value: string) => {
           if (!disposed) {
             token = value;
@@ -237,7 +246,9 @@ export function installCommunityReports({ endpoint: configuredEndpoint = import.
     else if (Date.now() - lastAttempt >= refreshMs) void refresh();
     else schedule();
   }
-  const dialogObserver = new MutationObserver(() => { if (dialog!.open && !widgetId) void verify(); });
+  const dialogObserver = new MutationObserver(() => {
+    if (dialog.open && (!widgetId || widgetTheme !== siteTheme())) void verify();
+  });
   dialogObserver.observe(dialog, { attributes: true, attributeFilter: ['open'] });
   slider.addEventListener('input', choose);
   slider.addEventListener('click', choose);

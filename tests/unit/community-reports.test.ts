@@ -37,7 +37,12 @@ beforeEach(() => {
   };
   dispose = () => {};
 });
-afterEach(() => { dispose(); delete window.turnstile; vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(() => {
+  dispose();
+  delete window.turnstile;
+  delete document.documentElement.dataset.theme;
+  vi.restoreAllMocks(); vi.useRealTimers();
+});
 
 it('requires a deliberate choice and bot verification, including tapping the middle position', async () => {
   await start();
@@ -62,6 +67,26 @@ it('stays disabled without an endpoint and never invents a count or changes the 
   expect(document.getElementById('community-count')!.textContent).toContain('unavailable');
   expect(document.getElementById('outlook-title')!.textContent).toBe(headline);
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('matches the site theme when the reporting dialog is reopened after a theme change', async () => {
+  await start();
+  const dialog = document.querySelector<HTMLDialogElement>('#report')!;
+  const { render, remove, reset } = window.turnstile!;
+  document.documentElement.dataset.theme = 'light';
+  dialog.open = true;
+  await vi.waitFor(() => expect(render).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ theme: 'light' })));
+  await choose();
+  dialog.open = false;
+  document.documentElement.dataset.theme = 'dark';
+  vi.mocked(render).mockImplementationOnce((_container, options) => { callbacks = options; return 'dark-widget'; });
+  dialog.open = true;
+  await vi.waitFor(() => expect(render).toHaveBeenLastCalledWith(expect.any(HTMLElement), expect.objectContaining({ theme: 'dark' })));
+  expect(remove).toHaveBeenCalledWith('widget');
+  expect(reset).not.toHaveBeenCalled();
+  expect(button().disabled).toBe(true);
+  callbacks.callback('dark-theme-token');
+  expect(button().disabled).toBe(false);
 });
 
 it('submits only condition, identifiers and token, prevents double clicks, and confirms success', async () => {
