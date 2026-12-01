@@ -94,9 +94,7 @@ The illustration follows the light at Ogmore using [SunCalc](https://github.com/
 
 In development, **Scene** also offers **Light**, **Weather** and **Wind** controls. Light previews each phase, and **Live** resumes local time. Previews are labelled and reloads return to live mode. The complete painting, including moving water and trees, receives the lighting.
 
-The night sky has an AI-generated watercolour crescent moon and eighteen softly painted-looking stars. Stars brighten and settle at different speeds and phases, with no hard blinking. Both layers sit behind the actual castle and tree silhouettes; narrow/short views place the moon on the left, clear of the Scene button. Clouds and fog soften their visibility while retaining some light through the illustrative cloud treatment. Daylight hides them. The crescent is decorative and does not show the actual lunar phase or position.
-
-The transparent moon image is about 13.5 KB and loads only when the night-sky fade first becomes visible; later previews reuse it. Stars use CSS opacity/scale animation with no library, shader texture/pass or extra animation-frame loop. Motion pauses in daylight, hidden tabs, other page views and when the scene is off screen. Reduced motion retains static stars and the moon, with no appearance transitions; WebGL is not required. The generated master, optimized asset and exact built-in ImageGen prompt are recorded in [the night-sky asset notes](docs/assets/night-sky/README.md).
+Eighteen painted-style stars brighten and fade at staggered intervals. They sit behind the castle and tree silhouettes, fade during daylight, and soften in clouds and fog. The CSS animation pauses in daylight and when the scene is offscreen or the tab is hidden. Reduced motion keeps the stars static. See [the night-sky asset notes](docs/assets/night-sky/README.md).
 
 The sky has its own brightness curve, fading towards black at night while the castle, landscape and water receive gentler dimming and a lighter cool wash. The existing sky asset and transparent-edge backdrop darken together; no night bitmap is downloaded. The tree renderer samples the sky layer's interpolated CSS brightness for newly uncovered branch edges, so the moving canopy matches the sky throughout the transition. This adds one scalar uniform, with the same textures, draw pass and frame cap. Daylight preserves the original painting. The same sky treatment works in the static fallback, and reduced motion disables its transitions too.
 
@@ -116,7 +114,7 @@ The grass also gains a blanket of settled snow, with irregular patches resting o
 
 Rain and snow share the OGL draw pass with the trees and use the same pause and resume lifecycle.
 
-The single-scene implementation, page navigation, condition-report preview, water-reading overlay, night-sky decoration, local monitoring/warning integration, river reference lines and optional data-service client add no frontend npm package. Main JavaScript is about 16.60 KB gzip, lazy animation 12.0 KB and initial CSS 5.36 KB. Snow and high-water images are decoded on demand and reused as renderer textures; the moon uses its own small on-demand image element.
+The single-scene implementation, page navigation, condition-report preview, water-reading overlay, night-sky decoration, local monitoring/warning integration, river reference lines and optional data-service client add no frontend npm package. Main JavaScript is about 16.60 KB gzip, lazy animation 12.0 KB and initial CSS 5.36 KB. Snow and high-water images are decoded on demand and reused as renderer textures.
 
 ## Data pipeline
 

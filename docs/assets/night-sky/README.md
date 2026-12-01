@@ -1,14 +1,13 @@
 # Watercolour night sky
 
-Created 6 November 2026 for the owner's requested moon and twinkling stars on the dark sky.
+Created 6 November 2026. The 1 December 2026 revision removed the crescent from the scene and made the star twinkle more visible.
 
-## Moon artwork
+## Archived moon artwork
 
 - Generator: built-in `image_gen` tool, transparent output. This artwork is AI generated.
 - Master: [moon-watercolour-master.png](moon-watercolour-master.png), 1254 × 1254 RGBA with real transparency, retained unchanged.
-- App asset: [moon-watercolour.webp](../../../public/images/hero/moon-watercolour.webp), 256 × 256 with alpha, 13,774 bytes. Resized with Lanczos and exported as WebP quality 92, preserving transparency.
+- The former app asset was a 256 × 256 WebP with alpha. It was resized with Lanczos and exported at quality 92.
 - Artwork is decorative; its crescent does not represent the current lunar phase or position.
-- The app decodes this image on first use when its existing night-sky visibility becomes nonzero. It then reuses the image across previews.
 
 ## Exact generation prompt
 
@@ -16,8 +15,8 @@ Created 6 November 2026 for the owner's requested moon and twinkling stars on th
 
 ## Star styling and scene integration
 
-Eighteen CSS stars extend the previous gradient-based star treatment. Soft pigment-like centres, uneven small rays and restrained haloes match the moon's palette. Each star has its own size, duration and negative phase delay. Opacity and scale change slowly over 7.3–13.6 second alternating cycles, with no hard blinking.
+Eighteen CSS stars use soft pigment-like centres, uneven small rays and restrained haloes. Each star has its own size, duration and starting phase. A distinct peak and a softer second swell make the twinkle visible across smooth 7.3–13.6 second cycles.
 
-Both celestial layers sit after the sky and before the landscape/castle layers, so the actual painted silhouettes cover them. They share the existing seasonal night fade and whole-scene grade. Existing cloud/fog washes and additional opacity attenuation soften them during weather; the decorative sky retains some moonlight and starlight through the stylised cloud treatment. Narrow/short views put the moon on the left, clear of the Scene control and keep.
+The stars sit behind the painted castle and landscape silhouettes. They follow the seasonal night fade and whole-scene grade. Cloud and fog washes soften them.
 
 Twinkle pauses in daylight, outside the scene viewport, in hidden tabs and on other page views. Reduced motion keeps static stars and disables the existing appearance transitions. The same artwork works without WebGL. No library, shader texture/pass or animation-frame loop was added for this feature.

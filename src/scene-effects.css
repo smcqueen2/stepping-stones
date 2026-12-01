@@ -58,13 +58,13 @@
   position: absolute;
   left: var(--star-x);
   top: var(--star-y);
-  width: calc(clamp(3px, .48vw, 6px) * var(--star-size, 1));
+  width: calc(clamp(3.5px, .48vw, 6px) * var(--star-size, 1));
   aspect-ratio: 1;
   border-radius: 43% 57% 46% 54%;
   background: radial-gradient(ellipse at 36% 35%, var(--star-core, #fff3d5) 0 18%, #ede7dcaa 36%, transparent 72%);
   filter: blur(.2px);
   opacity: .65;
-  animation: watercolour-twinkle var(--star-time, 10s) ease-in-out var(--star-delay, 0s) infinite alternate;
+  animation: watercolour-twinkle var(--star-time, 10s) ease-in-out var(--star-delay, 0s) infinite;
   animation-play-state: paused;
 }
 
@@ -86,30 +86,12 @@
 .hero-art[data-sky-motion="running"][data-lighting="night"] .hero-star { animation-play-state: running; }
 
 @keyframes watercolour-twinkle {
-  0%, 18% { opacity: .28; transform: scale(.83); }
-  46% { opacity: .85; transform: scale(1.08); }
-  73% { opacity: .46; transform: scale(.95); }
-  100% { opacity: .72; transform: scale(1.02); }
-}
-
-.hero-moon {
-  position: absolute;
-  top: 4%;
-  right: 16%;
-  width: 7.4%;
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: contain;
-  opacity: 0;
-  transition: opacity 1200ms ease;
-  pointer-events: none;
-}
-.hero-moon.is-ready {
-  opacity: calc(var(--scene-stars, 0) * (1 - var(--weather-clouds, 0) * .15) * (1 - var(--weather-fog, 0) * .65));
-}
-
-@media (max-width: 700px), (max-height: 600px) {
-  .hero-moon { left: 15%; right: auto; top: 4%; width: 11%; }
+  0%, 100% { opacity: .38; transform: scale(.88); }
+  16% { opacity: .47; transform: scale(.96); }
+  27% { opacity: 1; transform: scale(1.22); }
+  43% { opacity: .42; transform: scale(.91); }
+  69% { opacity: .73; transform: scale(1.07); }
+  85% { opacity: .49; transform: scale(.97); }
 }
 
 @media (prefers-reduced-motion: reduce) {

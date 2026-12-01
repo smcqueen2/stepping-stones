@@ -48,7 +48,6 @@ export function installSceneLighting(): () => void {
   const phase = document.querySelector<HTMLElement>('#scene-light-label');
   if (!hero || !time) return () => {};
   const buttons = Array.from(control?.querySelectorAll<HTMLButtonElement>('button[data-lighting-mode]') ?? []);
-  const moon = hero.querySelector<HTMLImageElement>('.hero-moon');
 
   let mode: LightingMode = 'live';
   let timer: number | undefined;
@@ -77,11 +76,6 @@ export function installSceneLighting(): () => void {
     hero!.style.setProperty('--scene-twilight', light.twilight.toFixed(4));
     hero!.style.setProperty('--scene-stars', light.stars.toFixed(4));
     hero!.style.setProperty('--scene-glow-x', light.glowX);
-    if (light.stars > .01 && moon?.dataset.src && !moon.hasAttribute('src')) {
-      moon.src = moon.dataset.src;
-      void moon.decode().then(() => { if (!disposed) moon.classList.add('is-ready'); })
-        .catch(() => { if (!disposed) moon.removeAttribute('src'); });
-    }
     time!.dateTime = now.toISOString();
     time!.textContent = light.clock;
     if (phase) phase.textContent = light.label;

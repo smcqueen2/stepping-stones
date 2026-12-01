@@ -310,5 +310,5 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 @media (pointer: coarse) { button, .section-nav a, summary { min-height: 44px; } .section-nav a { display: inline-flex; align-items: center; } }
 @media (prefers-reduced-motion: reduce) {
   .river-preview, .scene-motion { display: none; }
-  .hero-art, .hero-layer, .hero-scene, .hero-light, .hero-stars, .hero-moon, .hero-weather-clouds, .hero-weather-fog { transition: none !important; }
+  .hero-art, .hero-layer, .hero-scene, .hero-light, .hero-stars, .hero-weather-clouds, .hero-weather-fog { transition: none !important; }
 }
