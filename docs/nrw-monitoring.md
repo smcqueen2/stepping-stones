@@ -30,6 +30,8 @@ A keyless request was tested and returned **401 / missing subscription key**. Th
 
 The v3 contract is a GeoJSON FeatureCollection. Relevant feature properties are `FWACODE`, `DESCRIPTION`, `TIDAL`, `SEVERITY`, `SEVERITYVALUE`, `TIMERAISED`, `SEVERITY_CHANGED`, `RIM_CHANGED`, `RIM_ENGLISH` and `RIM_WELSH`. Numeric severity is 1 Severe Flood Warning, 2 Flood Warning, 3 Flood Alert, 4 Warning no Longer in Force. The implementation normalises English text, identity, severity and message/issue/severity-change times; it derives official links from a curated area ID, never from arbitrary response HTML/URLs. Commentary is rendered as text.
 
+The live feed checked on 1 December 2026 used Unix millisecond dates and `null` for `TIDAL`. Dates in that format and ISO timestamps with an explicit time zone are normalised to UTC ISO strings. The website retains `null` as an unknown tidal classification and presents the alert using NRW's reported severity.
+
 The all-areas feed is filtered by exact IDs from `data/nrw-warning-areas.json`, not nearest point or station. No public warning webpage is scraped during generation.
 
 | Area | Reason for monitoring |

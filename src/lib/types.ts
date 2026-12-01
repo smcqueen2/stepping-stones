@@ -66,7 +66,7 @@ export interface FloodWarning {
   severityName: string;
   description: string;
   message: string;
-  tidal: boolean;
+  tidal: boolean | null;
   raisedAt: string;
   severityChangedAt: string;
   updatedAt: string;

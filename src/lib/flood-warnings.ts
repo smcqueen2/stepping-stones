@@ -18,7 +18,7 @@ function validSnapshot(snapshot: WarningSnapshot | undefined, now: number): snap
       || warning.severityName !== names[warning.severity - 1]
       || typeof warning.description !== 'string' || !warning.description.trim() || warning.description.length > 1000
       || typeof warning.message !== 'string' || !warning.message.trim() || warning.message.length > 12000
-      || typeof warning.tidal !== 'boolean' || !time(warning.raisedAt, now)
+      || (warning.tidal !== null && typeof warning.tidal !== 'boolean') || !time(warning.raisedAt, now)
       || !time(warning.updatedAt, now) || !time(warning.severityChangedAt, now)
       || Date.parse(warning.updatedAt) > Date.parse(snapshot.checkedAt) + 10 * 60000
       || warning.sourceUrl !== officialWarningUrl(area.id)) return false;

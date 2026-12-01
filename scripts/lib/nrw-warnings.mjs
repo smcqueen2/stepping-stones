@@ -6,9 +6,10 @@ const severityNames = ['Severe Flood Warning', 'Flood Warning', 'Flood Alert', '
 const cleanText = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit ? value.trim() : undefined;
 
 function time(value, now) {
-  // Never guess the time zone of an unqualified provider timestamp.
-  if (typeof value !== 'string' || !/(Z|[+-]\d{2}:\d{2})$/i.test(value)) throw new Error('Unqualified warning timestamp');
-  const at = Date.parse(value);
+  // NRW also sends Unix milliseconds. Reject seconds and unqualified date strings.
+  let at;
+  if (Number.isSafeInteger(value) && value >= 1_000_000_000_000) at = value;
+  else if (typeof value === 'string' && /(Z|[+-]\d{2}:\d{2})$/i.test(value)) at = Date.parse(value);
   if (!Number.isFinite(at) || at > now.getTime() + 10 * 60000) throw new Error('Invalid warning timestamp');
   return new Date(at).toISOString();
 }
@@ -37,8 +38,8 @@ export function parseWarningFeed(feed, now = new Date()) {
     const description = cleanText(p.DESCRIPTION, 1000);
     const message = cleanText(p.RIM_ENGLISH, 12000);
     if (!description || !message) throw new Error('Incomplete warning message');
-    const tidal = p.TIDAL === true || p.TIDAL === 'True' || p.TIDAL === 'true';
-    if (![true, false, 'True', 'False', 'true', 'false'].includes(p.TIDAL)) throw new Error('Unknown warning type');
+    if (![true, false, null, 'True', 'False', 'true', 'false'].includes(p.TIDAL)) throw new Error('Unknown warning type');
+    const tidal = p.TIDAL === null ? null : [true, 'True', 'true'].includes(p.TIDAL);
     warnings.push({ areaId: id, areaName: area.name, scope: area.scope, severity, severityName: name,
       description, message, tidal, raisedAt: time(p.TIMERAISED, now),
       severityChangedAt: time(p.SEVERITY_CHANGED, now), updatedAt: time(p.RIM_CHANGED, now), sourceUrl: warningUrl(id) });

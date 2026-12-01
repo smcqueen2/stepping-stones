@@ -26,6 +26,15 @@ it('uses the highest active severity while keeping withdrawals out of the rankin
   expect(applyWarningAdvice({ available: false, state: 'Data unavailable' }, result)?.state).toBe('Caution');
 });
 
+it('shows caution for an active NRW flood alert with unknown tidal status', () => {
+  const data = payload(3);
+  if (data.status !== 'available') throw new Error('fixture');
+  data.warnings[0].tidal = null;
+  expect(floodWarningSummary(data, now)).toMatchObject({
+    verified: true, headline: 'NRW Flood Alert', advice: 'Caution',
+  });
+});
+
 it('ages the check, not the warning issue time, and never calls stale or failed data an all-clear', () => {
   expect(floodWarningSummary(payload(2), now).advice).toBe('Do not cross');
   expect(floodWarningSummary(payload(), now + 41 * 60000)).toMatchObject({ verified: false, headline: 'NRW warning status unavailable' });

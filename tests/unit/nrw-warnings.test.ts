@@ -12,6 +12,28 @@ it('parses the documented v3 fields and keeps observation, severity and check ti
     sourceUrl: 'https://flood-warning.naturalresources.wales/Detail/102FWB402A' });
 });
 
+it('retains an active alert with the live Unix millisecond dates and null tidal value', () => {
+  const data = fixture();
+  const checkedAt = new Date('2026-12-01T14:40:00Z');
+  Object.assign(data.features[0].properties, {
+    FWACODE: '102WABF20', SEVERITY: 'Flood Alert', SEVERITYVALUE: 3, TIDAL: null,
+    TIMERAISED: 1796053967650, SEVERITY_CHANGED: 1796053920000, RIM_CHANGED: 1796053920000,
+  });
+  expect(parseWarningFeed(data, checkedAt)).toEqual([expect.objectContaining({
+    areaId: '102WABF20', severity: 3, scope: 'catchment', tidal: null,
+    raisedAt: '2026-11-30T15:52:47.650Z', severityChangedAt: '2026-11-30T15:52:00.000Z',
+    updatedAt: '2026-11-30T15:52:00.000Z',
+  })]);
+});
+
+it('rejects Unix seconds, fractional milliseconds and future date values', () => {
+  for (const timestamp of [now.getTime() / 1000, now.getTime() - 0.5, now.getTime() + 11 * 60000]) {
+    const data = fixture();
+    Object.assign(data.features[0].properties, { RIM_CHANGED: timestamp });
+    expect(() => parseWarningFeed(data, now)).toThrow('Invalid warning timestamp');
+  }
+});
+
 it.each([
   [1, 'Severe Flood Warning'], [2, 'Flood Warning'], [3, 'Flood Alert'], [4, 'Warning no Longer in Force'],
 ])('recognises severity %i including recently withdrawn warnings', (severity, name) => {
