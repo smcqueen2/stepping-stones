@@ -120,33 +120,55 @@ function syncData(): void {
 document.addEventListener('visibilitychange', syncData);
 syncData();
 
-// Keep WebGL out of the initial bundle and skip it entirely for reduced motion.
-const riverCanvas = document.querySelector<HTMLCanvasElement>('#river-flow');
-const riverMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-let disposeRiver: (() => void) | undefined;
-let riverLoading = false;
-let riverDisposed = false;
+// The 2D river can run even when WebGL for the trees and weather is unavailable.
+const sceneCanvas = document.querySelector<HTMLCanvasElement>('#scene-motion');
+const sceneMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let disposeSceneMotion: (() => void) | undefined;
+let disposeRiverPreview: (() => void) | undefined;
+let sceneLoading = false;
+let animationsDisposed = false;
 
-async function startRiver(): Promise<void> {
-  if (!riverCanvas || riverMotion.matches || riverLoading || disposeRiver || riverDisposed) return;
-  riverLoading = true;
+async function startSceneMotion(): Promise<void> {
+  if (!sceneCanvas || sceneMotion.matches || sceneLoading || disposeSceneMotion || animationsDisposed) return;
+  sceneLoading = true;
   try {
-    const { mountRiverFlow } = await import('./lib/river-flow');
-    if (riverDisposed || riverMotion.matches) return;
-    const dispose = await mountRiverFlow(riverCanvas);
-    if (riverDisposed) dispose();
-    else disposeRiver = dispose;
+    const { mountSceneMotion } = await import('./lib/scene-motion');
+    if (animationsDisposed || sceneMotion.matches) return;
+    const dispose = await mountSceneMotion(sceneCanvas);
+    if (animationsDisposed) dispose();
+    else disposeSceneMotion = dispose;
   } catch (error) {
-    riverCanvas.style.visibility = 'hidden';
-    riverCanvas.dataset.waterState = 'unavailable';
-    console.warn('Using the static hero illustration.', error);
+    sceneCanvas.style.visibility = 'hidden';
+    sceneCanvas.dataset.sceneMotion = 'unavailable';
+    console.warn('Tree and weather animation is unavailable.', error);
   } finally {
-    riverLoading = false;
+    sceneLoading = false;
   }
 }
 
-riverMotion.addEventListener('change', startRiver);
-void startRiver();
+async function startRiverPreview(): Promise<void> {
+  const canvas = document.querySelector<HTMLCanvasElement>('#river-preview');
+  const controls = document.getElementById('scene-water');
+  const status = document.getElementById('scene-water-status');
+  if (!canvas || !controls || !status) return;
+  try {
+    const { mountRiverPreview } = await import('./lib/river-preview');
+    if (animationsDisposed) return;
+    const dispose = await mountRiverPreview(canvas, controls, status);
+    if (animationsDisposed) dispose();
+    else disposeRiverPreview = dispose;
+  } catch (error) {
+    canvas.style.visibility = 'hidden';
+    canvas.dataset.waterState = 'unavailable';
+    status.hidden = false;
+    status.textContent = 'River animation is unavailable.';
+    console.warn('Using the still river illustration.', error);
+  }
+}
+
+sceneMotion.addEventListener('change', startSceneMotion);
+void startSceneMotion();
+void startRiverPreview();
 
 import.meta.hot?.dispose(() => {
   disposed = true;
@@ -162,7 +184,8 @@ import.meta.hot?.dispose(() => {
   outlook.dispose();
   disposeLighting();
   disposeWeather();
-  riverDisposed = true;
-  riverMotion.removeEventListener('change', startRiver);
-  disposeRiver?.();
+  animationsDisposed = true;
+  sceneMotion.removeEventListener('change', startSceneMotion);
+  disposeSceneMotion?.();
+  disposeRiverPreview?.();
 });

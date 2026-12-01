@@ -1,6 +1,5 @@
 import { Program, Renderer, Texture, Triangle } from 'ogl';
 import { getSceneWeatherVisual } from './scene-weather';
-import { getSceneCrossingVisual } from './crossing-outlook';
 
 const vertex = /* glsl */ `
   attribute vec2 position;
@@ -14,9 +13,6 @@ const vertex = /* glsl */ `
 
 const fragment = /* glsl */ `
   precision highp float;
-  uniform sampler2D uPainting;
-  uniform sampler2D uHighWater;
-  uniform sampler2D uMask;
   uniform sampler2D uSky;
   uniform sampler2D uLandscape;
   uniform sampler2D uSnowLandscape;
@@ -29,8 +25,6 @@ const fragment = /* glsl */ `
   uniform float uGust;
   uniform float uDrift;
   uniform float uSnowCover;
-  uniform float uWaterCover;
-  uniform float uFlowTime;
   uniform float uSkyBrightness;
   varying vec2 vUv;
 
@@ -106,42 +100,7 @@ const fragment = /* glsl */ `
       return vec4(scene, foliageCoverage);
     }
 
-    vec2 masks = texture2D(uMask, vUv).rg;
-    float mask = mix(masks.r, masks.g, uWaterCover);
-    if (mask < 0.001) {
-      return vec4(0.0);
-    }
-
-    // Sample upstream as time advances so ripples carry the painted surface to the right.
-    vec2 p = vUv * vec2(13.0, 43.0) - vec2(uFlowTime * 0.85, 0.0);
-    float bend = noise(p * 0.37 + vec2(0.0, uFlowTime * 0.035)) - 0.5;
-    p.y += bend * 1.7;
-    float current = noise(p);
-    float ripple = noise(p * 2.11 + vec2(0.0, 8.3 + uFlowTime * 0.04));
-
-    // Stretched highlights make the current readable. The finer streaks near
-    // the far bank travel more slowly across the picture than in the foreground.
-    float nearStreak = noise(p * vec2(1.15, 2.65) + vec2(4.1, -6.7));
-    float farStreak = noise(vUv * vec2(16.0, 145.0) + vec2(9.8 - uFlowTime * 0.58, bend * 1.8));
-    float streak = mix(nearStreak, farStreak, smoothstep(0.04, 0.31, vUv.y));
-
-    vec2 displacement = vec2((current - 0.5) * 22.0 + (ripple - 0.5) * 8.0,
-                             (ripple - 0.5) * 5.0 + (streak - 0.5) * 2.0)
-                        / vec2(1672.0, 941.0);
-    vec2 displacedUv = clamp(vUv + displacement * mask, 0.0, 1.0);
-    // Never pull a stone or the bank into the moving water when sampling.
-    float sourceWater = smoothstep(0.05, 0.95, texture2D(uMask, displacedUv).r);
-    vec2 sampleUv = mix(vUv, displacedUv, sourceWater);
-    vec3 paint = texture2D(uPainting, sampleUv).rgb;
-    // Green includes the stone route; red protects exposed stones at low water.
-    // Stay within the river and keep the bank and swan fixed in both variants.
-    float highSourceWater = smoothstep(0.05, 0.95, texture2D(uMask, displacedUv).g);
-    vec2 highUv = mix(vUv, displacedUv, highSourceWater);
-    paint = mix(paint, texture2D(uHighWater, highUv).rgb, uWaterCover);
-    float sheen = smoothstep(0.43, 0.79, streak) - 0.27;
-    float light = sheen * 0.115 + (ripple - 0.5) * 0.042;
-    paint += vec3(0.85, 0.91, 0.87) * light * mix(sourceWater, highSourceWater, uWaterCover);
-    return vec4(paint, mask);
+    return vec4(0.0);
   }
 
   float rainLayer(float scale, float speed) {
@@ -194,11 +153,9 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 /** One draw pass, capped at 30fps and 1080px wide; the painting is the fallback. */
-export async function mountRiverFlow(canvas: HTMLCanvasElement): Promise<() => void> {
+export async function mountSceneMotion(canvas: HTMLCanvasElement): Promise<() => void> {
   const base = `${import.meta.env.BASE_URL}images/hero/`;
   const images = await Promise.all([
-    loadImage(`${base}04_river_and_stepping_stones.webp`),
-    loadImage(`${base}river-mask.svg`),
     loadImage(`${base}01_sky.webp`),
     loadImage(`${base}02_landscape_background.webp`),
     loadImage(`${base}03_castle.webp`),
@@ -219,11 +176,9 @@ export async function mountRiverFlow(canvas: HTMLCanvasElement): Promise<() => v
   const program = new Program(gl, {
     vertex, fragment, depthTest: false, depthWrite: false, cullFace: false,
     uniforms: {
-      uPainting: { value: textures[0] }, uMask: { value: textures[1] },
-      uHighWater: { value: textures[0] }, uWaterCover: { value: 0 }, uFlowTime: { value: 0 },
-      uSky: { value: textures[2] }, uLandscape: { value: textures[3] },
-      uSnowLandscape: { value: textures[3] }, uSnowCover: { value: 0 },
-      uCastle: { value: textures[4] }, uTrees: { value: textures[5] },
+      uSky: { value: textures[0] }, uLandscape: { value: textures[1] },
+      uSnowLandscape: { value: textures[1] }, uSnowCover: { value: 0 },
+      uCastle: { value: textures[2] }, uTrees: { value: textures[3] },
       uTime: { value: 0 },
       uSkyBrightness: { value: 1 },
       uRain: { value: 0 }, uSnow: { value: 0 },
@@ -246,13 +201,9 @@ export async function mountRiverFlow(canvas: HTMLCanvasElement): Promise<() => v
   let frame = 0;
   let lastDraw = 0;
   let elapsed = 0;
-  let flowTime = 0;
-  let flowSpeed = 1;
   const snowLandscape = document.querySelector<HTMLImageElement>('#landscape-snow');
-  const highWater = document.querySelector<HTMLImageElement>('#river-high');
   const sky = document.querySelector<HTMLImageElement>('.hero-sky');
   let snowyTexture: Texture | undefined;
-  let highWaterTexture: Texture | undefined;
 
   function draw(now: number): void {
     frame = requestAnimationFrame(draw);
@@ -266,8 +217,7 @@ export async function mountRiverFlow(canvas: HTMLCanvasElement): Promise<() => v
     const skyFilter = sky ? getComputedStyle(sky).filter : '';
     program.uniforms.uSkyBrightness.value = Number(skyFilter.match(/brightness\(([\d.]+)\)/)?.[1] ?? 1);
     const weather = getSceneWeatherVisual();
-    // Reuse the decoded, on-demand DOM image instead of fetching a second copy.
-    // Each additional image is uploaded only after its on-demand DOM decode.
+    // Reuse the decoded, on-demand snow image instead of fetching a second copy.
     if (!snowyTexture && snowLandscape?.classList.contains('is-ready')) {
       snowyTexture = new Texture(gl, {
         image: snowLandscape, generateMipmaps: false, minFilter: gl.LINEAR, magFilter: gl.LINEAR,
@@ -276,24 +226,11 @@ export async function mountRiverFlow(canvas: HTMLCanvasElement): Promise<() => v
       textures.push(snowyTexture);
       program.uniforms.uSnowLandscape.value = snowyTexture;
     }
-    if (!highWaterTexture && highWater?.classList.contains('is-ready')) {
-      highWaterTexture = new Texture(gl, {
-        image: highWater, generateMipmaps: false, minFilter: gl.LINEAR, magFilter: gl.LINEAR,
-        wrapS: gl.CLAMP_TO_EDGE, wrapT: gl.CLAMP_TO_EDGE,
-      });
-      textures.push(highWaterTexture);
-      program.uniforms.uHighWater.value = highWaterTexture;
-    }
-    program.uniforms.uWaterCover.value = highWaterTexture && highWater
-      ? Number(getComputedStyle(highWater).opacity) : 0;
     // Match the DOM layer's reveal/fade, including a snow image arriving late.
     // Reading opacity does not change the layout or add an animation loop.
     program.uniforms.uSnowCover.value = snowyTexture && snowLandscape
       ? Number(getComputedStyle(snowLandscape).opacity) : 0;
     const ease = delta ? 1 - Math.exp(-delta * 3) : 1;
-    flowSpeed += (getSceneCrossingVisual().currentSpeed - flowSpeed) * ease;
-    flowTime += delta * flowSpeed;
-    program.uniforms.uFlowTime.value = flowTime;
     for (const [uniform, value] of [
       ['uRain', weather.rain], ['uSnow', weather.snow], ['uWind', weather.wind],
       ['uGust', weather.gust], ['uDrift', weather.drift],
@@ -308,7 +245,7 @@ export async function mountRiverFlow(canvas: HTMLCanvasElement): Promise<() => v
   function sync(): void {
     const active = !disposed && !contextLost && visible && !document.hidden && !motion.matches;
     canvas.style.visibility = motion.matches || contextLost ? 'hidden' : '';
-    canvas.dataset.waterState = active ? 'running' : 'paused';
+    canvas.dataset.sceneMotion = active ? 'running' : 'paused';
     if (active && !frame) {
       lastDraw = 0;
       frame = requestAnimationFrame(draw);

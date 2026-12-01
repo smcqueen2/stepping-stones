@@ -56,9 +56,10 @@
             <img class="hero-layer" alt="" aria-hidden="true" src="%BASE_URL%images/hero/02_landscape_background.webp" />
             <img id="landscape-snow" class="hero-layer snow-art landscape-snow" alt="" aria-hidden="true" decoding="async" data-snow-art data-src="%BASE_URL%images/hero/02_landscape_snow.webp" />
             <img class="hero-layer" alt="" aria-hidden="true" src="%BASE_URL%images/hero/03_castle.webp" />
-            <img class="hero-layer" alt="" aria-hidden="true" src="%BASE_URL%images/hero/04_river_and_stepping_stones.webp" />
+            <img id="river-painting" class="hero-layer" alt="" aria-hidden="true" src="%BASE_URL%images/hero/04_river_and_stepping_stones.webp" />
             <img id="river-high" class="hero-layer high-water" alt="" aria-hidden="true" decoding="async" data-src="%BASE_URL%images/hero/04_river_high.webp" />
-            <canvas id="river-flow" class="hero-layer river-flow" width="1672" height="941" aria-hidden="true"></canvas>
+            <canvas id="river-preview" class="hero-layer river-preview" aria-hidden="true"></canvas>
+            <canvas id="scene-motion" class="hero-layer scene-motion" width="1672" height="941" aria-hidden="true"></canvas>
             <img id="castle-snow" class="hero-layer snow-art castle-snow" alt="" aria-hidden="true" decoding="async" data-snow-art data-src="%BASE_URL%images/hero/03_castle_snow.webp" />
           </div>
           <div class="hero-light hero-light-night" aria-hidden="true"></div>
@@ -70,6 +71,22 @@
           <summary>Scene<span class="scene-summary-context"> · <span id="scene-light-label">Live lighting</span></span></summary>
           <div class="scene-settings-panel">
         <div class="scene-controls">
+          <div id="scene-water" class="scene-water-controls">
+            <div class="scene-control-group" role="group" aria-label="River animation">
+              <span class="scene-controls-label">Water</span>
+              <button type="button" class="scene-button" data-river-mode="flow-map" aria-pressed="true" disabled>Flow map</button>
+              <button type="button" class="scene-button" data-river-mode="simulated" aria-pressed="false" disabled>Simulated wakes</button>
+              <button type="button" class="scene-button" data-river-mode="still" aria-pressed="false" disabled>Still</button>
+            </div>
+            <div class="scene-control-group" role="group" aria-label="Current strength">
+              <span class="scene-controls-label">Current strength</span>
+              <button type="button" class="scene-button" data-river-strength="auto" aria-pressed="true" disabled>Auto</button>
+              <button type="button" class="scene-button" data-river-strength="gentle" aria-pressed="false" disabled>Gentle</button>
+              <button type="button" class="scene-button" data-river-strength="moderate" aria-pressed="false" disabled>Moderate</button>
+              <button type="button" class="scene-button" data-river-strength="strong" aria-pressed="false" disabled>Strong</button>
+            </div>
+            <p id="scene-water-status" class="scene-water-status" role="status" hidden></p>
+          </div>
           <div id="scene-lighting" class="scene-control-group" role="group" aria-label="Lighting">
             <span class="scene-controls-label">Light</span>
             <button type="button" class="scene-button" data-lighting-mode="live" aria-pressed="true" disabled>Live</button>

@@ -4,7 +4,7 @@
 
 The approved high-water treatment is now `public/images/hero/04_river_high.webp` (1280×720, 157,546 bytes), copied unchanged from the review's `scene-high.webp`. No new image was generated for implementation. The original layers remain unchanged. The source was created with built-in imagegen using the prompts below.
 
-The image loads on demand and is normalized to the hero canvas. `river-cover-mask.svg` exposes only water and the stone route, excluding the bank and swan. CSS supplies the static/reduced-motion treatment; the renderer reuses the decoded image as its eighth and final texture when snowy trees are also active. The packed animation mask uses red for open water and green for water plus the stone route. Both DOM and shader follow the same fade opacity. Original sky, landscape and castle pixels are retained.
+The image loads on demand and is normalized to the hero canvas. `river-cover-mask.svg` exposes only water and the stone route, excluding the bank and swan. CSS supplies the static and reduced-motion treatment. The Canvas 2D river renderer reuses the decoded image at the same opacity. The packed animation mask uses red for open water and green for water plus the stone route, so the flow map and simulated wakes both follow the waterline.
 
 Coverage is a bounded illustration of the selected combined risk, not an inferred water depth at the stones. This asset does not recalibrate the prediction model or promise physical accuracy.
 

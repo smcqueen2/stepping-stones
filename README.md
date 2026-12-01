@@ -42,7 +42,7 @@ Copy bands of 0.3 and 0.7 describe low/high positions in the previous 48-hour ga
 
 The selected prediction drives both the condition label and an illustrated water treatment. Higher combined risk gradually covers the stone route and increases the current; lower risk exposes more stone tops. This is a visual proxy for the existing model, not a local depth calculation. Upstream river metres and regional tide metres AOD remain separate readings. The model's weights and state thresholds are unchanged.
 
-The approved high-water artwork (~158 KB) loads only when needed. Its river area is masked over the original painting, retaining the bank, swan, castle, snow and sky. The shader reuses that decoded image and blends it with the original at the same opacity. A packed mask keeps exposed stones still at low water and lets water flow over them when covered. Static/reduced-motion rendering uses the matching DOM layer. All effects share one draw pass, using at most eight textures with both snowy trees and high water. Provenance and the original prompts are in [the water asset notes](docs/assets/river-high.md).
+The high-water artwork (~158 KB) loads only when needed. Its river area is masked over the original painting. The water canvas reuses the decoded image and follows the same fade as the image layer. A packed mask keeps the banks, swan and exposed stones still, and lets water flow over the stones as they disappear under the high-water painting. Still and reduced-motion rendering use the matching image layers. Provenance and the original prompts are in [the water asset notes](docs/assets/river-high.md).
 
 Future presets select a nearby future forecast timestamp and show its actual local time; missing or expired hours are unavailable. Freshness is recomputed every minute, including time elapsed since generation and the older of the river/tide readings. Stale data removes the classified outlook, disables future selections and shows a neutral illustration. Data refreshes every 15 minutes while visible; pending requests time out after 10 seconds. Fresh cached data can survive an update failure, with a delayed-update caption. Reload resets forecast selection and scene overrides.
 
@@ -78,11 +78,13 @@ The canonical researched copy remains [timeline-content.json](docs/design/histor
 
 ## Hero animation
 
-The water uses a lazy-loaded [OGL](https://github.com/oframe/ogl) renderer and a custom refraction shader over the original watercolour image. Evolving noise moves right through the river mask; banks, exposed stones and the swan stay fixed. Covered stones blend into the higher-water painting. This is a decorative approximation of water flow.
+The river uses a lazy-loaded Canvas 2D renderer. Open **Scene → Water** to choose **Flow map**, **Simulated wakes** or **Still**. Flow map is the default. Its authored current guides watercolour strokes downstream at different speeds and bends them around the exposed stones. Simulated wakes advances a small two-dimensional fluid grid and carries foam along the resulting velocity field. Both modes use the same water-level artwork and masks.
 
-The same renderer animates the trees behind the castle. Smaller canopy groups have their own branch timing, flexibility and response delay. Passing gusts build and fade into quieter spells, with stronger bending at the crowns and small leaf movements. Smooth joins between groups prevent visible seams. A separate mask anchors the lower foliage and protects the castle's painted edges and tower silhouette.
+**Current strength → Auto** uses the selected crossing outlook to vary animation speed. **Gentle**, **Moderate** and **Strong** set the visual speed and the contrast of the moving water. These presets control the animation independently of the stone coverage and crossing guidance. The speed is an illustration of conditions rather than a measurement of the river's flow rate.
 
-OGL has no runtime dependencies. The renderer uses one draw pass, caps drawing at 30 fps and 1080 pixels wide, and pauses while off screen or in a hidden tab. Reduced motion or unavailable WebGL leaves the static painting visible, including the selected water treatment. The lazy animation module is about 11.9 KB gzipped.
+[OGL](https://github.com/oframe/ogl) renders tree sway and precipitation on a separate canvas. Smaller canopy groups have their own branch timing, flexibility and response delay. Passing gusts build and fade into quieter spells, with stronger bending at the crowns and small leaf movements. A separate mask anchors the lower foliage and protects the castle silhouette.
+
+Both canvases cap drawing at 30 fps and pause offscreen or in a hidden tab. The water canvas is capped at 1000 pixels wide and the OGL canvas at 1080. Reduced motion leaves the static painting and selected water treatment visible. The water scene also runs in browsers without WebGL when Canvas 2D is available.
 
 ### Day and night lighting
 
@@ -110,7 +112,7 @@ Snowy conditions also reveal a snow-covered castle variant, with settled snow on
 
 The grass also gains a blanket of settled snow, with irregular patches resting on the tree crowns and branches. A second transparent WebP (~292 KB) loads on first snow. The animated canopy samples this artwork with the same branch displacement, so the snow sways with the foliage, including in strong wind. Grass and static/reduced-motion trees use the matching image layer. Both snowy variants share day/night lighting and fade away together; a failed image retains the original artwork. See the [landscape asset notes and exact built-in imagegen prompt](docs/assets/landscape-snow.md).
 
-The weather feature reuses OGL and adds no npm package. Compared with lighting alone, it adds about 2.6 KB compressed JavaScript and 0.25 KB CSS. tsParticles' [snow preset](https://particles.js.org/demos/recipes/snow) was considered; the existing renderer lets this illustration keep its single draw pass and existing pause/resume lifecycle.
+Rain and snow share the OGL draw pass with the trees and use the same pause and resume lifecycle.
 
 The single-scene implementation, page navigation, condition-report preview, water-reading overlay, night-sky decoration, local monitoring/warning integration, river reference lines and optional data-service client add no frontend npm package. Main JavaScript is about 16.60 KB gzip, lazy animation 12.0 KB and initial CSS 5.36 KB. Snow and high-water images are decoded on demand and reused as renderer textures; the moon uses its own small on-demand image element.
 
