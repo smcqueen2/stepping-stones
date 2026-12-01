@@ -14,7 +14,7 @@ Implemented 7 November 2026. The GitHub Pages site now reads official flood warn
 
 Live feed checks returned both local stations online, River Level parameters 64/112, unit `m`. Station metadata is validated against the expected station/parameter/type/unit before accepting the series. Null/blank/non-numeric and future observations are excluded. Failure leaves that station unavailable; it does not invent zero, borrow another station's datum or interrupt the other feeds. Each local reading ages independently, using the existing 120-minute gauge expiry. The local river graph uses the same actual-reading sampling, gap handling and per-graph scale as before.
 
-The current risk model remains based on Bridgend, the regional tide gauge and rainfall. Its recent-48-hour normalisation, weights, trend extrapolation, rainfall coefficient and classification thresholds are unchanged. None is transferred to Keepers Lodge/Penybont. More relevant context is available now; a new quantitative relationship needs timestamped observations of the actual crossing, a documented station/datum/model version, and separate validation. There is no new safe-crossing threshold, travel-time assumption or local depth forecast. Community-report backend preparation remains on hold.
+The risk model uses Bridgend, the regional tide gauge and rainfall. It normalises the previous 48 hours of observations and applies weights, trend extrapolation, a rainfall coefficient and classification thresholds. Calibrating with Keepers Lodge or Penybont requires timestamped observations at the crossing, documented station datums and model versions, and separate validation. [Community observations](community-reports.md)
 
 ## Official warning API
 

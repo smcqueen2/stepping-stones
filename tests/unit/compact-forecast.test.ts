@@ -28,24 +28,20 @@ function provider(urlValue: string) {
   throw new Error('Unexpected fixture request');
 }
 
-it('omits only unused summary metadata while retaining every prediction and avoiding locale formatting', async () => {
+it('builds the public forecast without unused summary metadata or locale formatting', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
   const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(provider(url))));
-  const full = await buildModelData({ config, now, fetcher });
-  expect(full.forecast.summary.highestRiskWindow).toBeTruthy();
-  const { summary, ...forecast } = full.forecast;
   const descriptor = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format')!;
   const formatting = vi.fn(() => { throw new Error('Compact forecasts must not format legacy summaries'); });
   Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', { configurable: true, get: formatting });
   try {
-    const compact = await buildModelData({ config, now, fetcher, includeSummary: false });
-    expect(compact).toEqual({ ...full, forecast });
+    const compact = await buildModelData({ config, now, fetcher });
     expect(compact.live).toMatchObject({
       sourceStations: expect.any(Array),
       current: { state: expect.stringMatching(/^(Likely Passable|Caution|Likely Unpassable)$/) },
-      shortHorizonPrediction: { horizonMinutes: expect.any(Number) },
     });
     expect(Number.isFinite(Date.parse(compact.live.generatedAt))).toBe(true);
+    expect(compact.live).not.toHaveProperty('shortHorizonPrediction');
     expect(compact.forecast.hours).toHaveLength(24);
     for (const hour of compact.forecast.hours) {
       expect(Date.parse(hour.timestamp)).toBeGreaterThanOrEqual(now.getTime());

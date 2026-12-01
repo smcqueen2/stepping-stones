@@ -1,7 +1,6 @@
 {
   "freshness": {
-    "staleAfterMinutes": 120,
-    "severeStaleAfterMinutes": 360
+    "staleAfterMinutes": 120
   },
   "stateThresholds": {
     "likelyPassableMax": 0.45,
@@ -14,9 +13,5 @@
   },
   "rainScaling": {
     "millimetresForHighRisk": 5
-  },
-  "messaging": {
-    "disclaimer": "This is best-guess community guidance, not a guarantee of safe crossing.",
-    "staleWarning": "Data may be stale, use extra caution."
   }
 }

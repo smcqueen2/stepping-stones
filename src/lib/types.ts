@@ -34,13 +34,6 @@ export interface LivePayload {
     state: StateLabel;
     reason: string;
   };
-  shortHorizonPrediction: {
-    horizonMinutes: number;
-    predictedRiverLevelM: number;
-    projectedTideLevelMAOD: number;
-    riskScore: number;
-    state: StateLabel;
-  };
 }
 
 export interface LevelPoint { time: string; value: number }
@@ -113,19 +106,12 @@ export interface ForecastHour {
 export interface ForecastPayload {
   generatedAt: string;
   horizonHours: number;
-  summary?: {
-    highestRiskWindow: string;
-    likelyUnpassableHours: number;
-    cautionHours: number;
-    likelyPassableHours: number;
-  };
   hours: ForecastHour[];
 }
 
 export interface ConfigPayload {
   freshness: {
     staleAfterMinutes: number;
-    severeStaleAfterMinutes: number;
   };
   stateThresholds: {
     likelyPassableMax: number;
@@ -138,9 +124,5 @@ export interface ConfigPayload {
   };
   rainScaling: {
     millimetresForHighRisk: number;
-  };
-  messaging: {
-    disclaimer: string;
-    staleWarning: string;
   };
 }

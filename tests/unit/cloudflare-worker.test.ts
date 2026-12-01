@@ -7,7 +7,7 @@ const earlier = '2026-11-08T07:30:00Z';
 function initial() {
   return { schemaVersion: 1, refreshedAt: earlier, config,
     live: { generatedAt: earlier, current: { state: 'Likely Passable' } },
-    forecast: { generatedAt: earlier, hours: [] }, monitoring: monitoringFixture(now.getTime()) };
+    forecast: { generatedAt: earlier, hours: [] } };
 }
 function monitorRecord() { return { schemaVersion: 1, refreshedAt: earlier, monitoring: monitoringFixture(now.getTime()) }; }
 function environment(model: unknown = null, monitoring: unknown = null) {
@@ -21,28 +21,29 @@ const request = () => new Request('https://test.workers.dev/data/snapshot.json',
 beforeEach(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it('writes only the model record, preserving legacy warning timestamps and never serialising credentials', async () => {
+it('writes only the model record without reading KV or serialising credentials', async () => {
   const old = initial(); const env = environment(old);
   const model = vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: ['new'] } });
   await refreshModelSnapshot(env, { now, model });
-  expect(model).toHaveBeenCalledWith({ config, now, includeSummary: false });
+  expect(model).toHaveBeenCalledWith({ config, now });
+  expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
   expect(env.SNAPSHOTS.put).toHaveBeenCalledTimes(1);
   expect(env.SNAPSHOTS.put.mock.calls[0][0]).toBe(snapshotKey);
   const published = JSON.parse(env.SNAPSHOTS.put.mock.calls[0][1]);
   expect(published.refreshedAt).toBe(now.toISOString());
   expect(published.forecast.hours).toEqual(['new']);
-  expect(published.monitoring).toEqual(old.monitoring);
+  expect(published).not.toHaveProperty('monitoring');
   expect(env.records.get(monitoringKey)).toBeNull();
   expect(JSON.stringify(published)).not.toContain(env.NRW_API_KEY);
 });
 
-it('stops copying the legacy payload after verified migration while retaining separate active warnings', async () => {
+it('retains separate active warnings when the model record refreshes', async () => {
   const previous = monitorRecord();
   previous.monitoring.floodWarnings = { status: 'available', attemptedAt: earlier, checkedAt: earlier,
     warnings: [warningFixture(now.getTime())] };
   const env = environment(initial(), previous);
   await refreshModelSnapshot(env, { now, model: vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: [] } }) });
-  expect(env.SNAPSHOTS.get.mock.calls.map(call => call[0])).toEqual([monitoringKey]);
+  expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
   expect(env.records.get(snapshotKey)).not.toHaveProperty('monitoring');
   expect(env.records.get(monitoringKey)).toEqual(previous);
   const result = await (await serveSnapshot(request(), env)).json();
@@ -50,12 +51,14 @@ it('stops copying the legacy payload after verified migration while retaining se
   expect(result.monitoring.floodWarnings).toEqual(previous.monitoring.floodWarnings);
 });
 
-it('does not discard the legacy warning cache when the migration record is malformed', async () => {
+it('refreshes the model independently even if the monitoring record is malformed', async () => {
   const old = initial(); const env = environment(old, { schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
-  const model = vi.fn();
-  await expect(refreshModelSnapshot(env, { now, model })).rejects.toThrow('Stored monitoring could not be verified');
-  expect(model).not.toHaveBeenCalled(); expect(env.SNAPSHOTS.put).not.toHaveBeenCalled();
-  expect(env.records.get(snapshotKey)).toEqual(old);
+  const model = vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: [] } });
+  await refreshModelSnapshot(env, { now, model });
+  expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
+  expect(env.records.get(snapshotKey)).toMatchObject({ refreshedAt: now.toISOString() });
+  expect(env.records.get(monitoringKey)).toEqual({ schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
+  expect((await serveSnapshot(request(), env)).status).toBe(503);
 });
 
 it('writes only the monitoring record and restores the last warning from its own prior snapshot', async () => {
@@ -68,12 +71,14 @@ it('writes only the monitoring record and restores the last warning from its own
   expect(env.SNAPSHOTS.get).toHaveBeenCalledTimes(1);
 });
 
-it('migrates the existing combined warning cache when no separate monitoring record exists', async () => {
+it('starts a fresh monitoring record when there is no previous monitoring data', async () => {
   const old = initial(); const env = environment(old);
-  const monitoring = vi.fn().mockResolvedValue(old.monitoring);
+  const payload = monitoringFixture(now.getTime());
+  const monitoring = vi.fn().mockResolvedValue(payload);
   await refreshMonitoringSnapshot(env, { now, monitoring });
-  expect(monitoring).toHaveBeenCalledWith({ key: env.NRW_API_KEY, previous: old.monitoring.floodWarnings, now });
-  expect(env.SNAPSHOTS.get.mock.calls.map(call => call[0])).toEqual([monitoringKey, snapshotKey]);
+  expect(monitoring).toHaveBeenCalledWith({ key: env.NRW_API_KEY, previous: undefined, now });
+  expect(env.SNAPSHOTS.get.mock.calls.map(call => call[0])).toEqual([monitoringKey]);
+  expect(env.records.get(monitoringKey)).toMatchObject({ monitoring: payload });
   expect(env.records.get(snapshotKey)).toEqual(old);
 });
 
@@ -106,13 +111,12 @@ it('does not overwrite data or advance clocks if both independent jobs fail', as
   expect(env.records.get(snapshotKey)).toEqual(old); expect(env.records.get(monitoringKey)).toEqual(previous);
 });
 
-it('aborts before fetching providers if prior storage cannot be verified or read', async () => {
+it('aborts monitoring before fetching providers if its prior storage cannot be read', async () => {
   const env = environment(initial(), monitorRecord());
   env.SNAPSHOTS.get.mockRejectedValue(new Error('KV unavailable'));
-  const model = vi.fn(); const monitoring = vi.fn();
-  await expect(refreshModelSnapshot(env, { now, model })).rejects.toThrow('KV unavailable');
+  const monitoring = vi.fn();
   await expect(refreshMonitoringSnapshot(env, { now, monitoring })).rejects.toThrow('KV unavailable');
-  expect(model).not.toHaveBeenCalled(); expect(monitoring).not.toHaveBeenCalled(); expect(env.SNAPSHOTS.put).not.toHaveBeenCalled();
+  expect(monitoring).not.toHaveBeenCalled(); expect(env.SNAPSHOTS.put).not.toHaveBeenCalled();
 });
 
 it('serves only explicit public fields with exact-origin CORS and no provider fetches on visits', async () => {
@@ -124,9 +128,10 @@ it('serves only explicit public fields with exact-origin CORS and no provider fe
   expect(fetcher).not.toHaveBeenCalled(); expect(env.SNAPSHOTS.get).toHaveBeenCalledTimes(2);
 });
 
-it('retains the legacy combined public payload while the monitoring job is first starting', async () => {
-  const old = initial(); const env = environment(old);
-  expect(await (await serveSnapshot(request(), env)).json()).toEqual(old);
+it('can publish model data while leaving warnings unknown until the monitoring job starts', async () => {
+  const currentModel = initial();
+  const old = { ...currentModel, monitoring: monitoringFixture(now.getTime()) };
+  expect(await (await serveSnapshot(request(), environment(old))).json()).toEqual(currentModel);
 });
 
 it('can publish monitoring without a model, but returns unavailable when neither job has saved data', async () => {

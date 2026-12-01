@@ -13,6 +13,13 @@ export function deploymentDetails(account, worker, scheduleResult) {
   return { endpoint: `https://stepping-stones-data.${account.subdomain}.workers.dev/data/snapshot.json`, cron: schedules[0].cron };
 }
 
+export function monitoringSecretStatus(settings) {
+  if (!Array.isArray(settings?.bindings)) return 'unverified';
+  const binding = settings.bindings.find(item => item?.name === 'NRW_API_KEY');
+  if (!binding) return 'missing';
+  return binding.type === 'secret_text' ? 'configured' : 'unexpected-type';
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const account = identifier(process.env.CLOUDFLARE_ACCOUNT_ID, 'CLOUDFLARE_ACCOUNT_ID');
@@ -43,7 +50,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
     console.log(JSON.stringify({ workers: [
       { name: 'stepping-stones-data', usageModel: settings.usage_model, configuredLimits: settings.limits },
-      { name: 'stepping-stones-monitoring', usageModel: monitoringSettings.usage_model, configuredLimits: monitoringSettings.limits },
+      { name: 'stepping-stones-monitoring', usageModel: monitoringSettings.usage_model,
+        configuredLimits: monitoringSettings.limits, nrwSecret: monitoringSecretStatus(monitoringSettings) },
     ] }));
     async function record(key) {
       const stored = await request(`/storage/kv/namespaces/${namespace}/values/${encodeURIComponent(key)}`);
@@ -56,10 +64,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       return snapshot;
     }
     const [model, monitoring] = await Promise.all([record('latest:v1'), record('monitoring:v1')]);
-    const monitoringData = monitoring?.monitoring ?? model?.monitoring;
+    const monitoringData = monitoring?.monitoring;
     if (!model && !monitoring) console.log('No saved snapshots yet; wait for the first successful Cron refreshes.');
     else console.log(JSON.stringify({ modelSavedAt: model?.refreshedAt, monitoringSavedAt: monitoring?.refreshedAt,
-      monitoringRecord: monitoring ? 'separate' : 'legacy', modelGeneratedAt: model?.live?.generatedAt,
+      monitoringRecord: monitoring ? 'separate' : 'missing', modelGeneratedAt: model?.live?.generatedAt,
       forecastHours: model?.forecast?.hours?.length, monitoringGeneratedAt: monitoringData?.generatedAt,
       warningStatus: monitoringData?.floodWarnings?.status }));
     console.log('Public routing propagation and source freshness still require an HTTP smoke check; usage model alone does not confirm a Free subscription.');

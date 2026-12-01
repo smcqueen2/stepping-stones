@@ -1,6 +1,5 @@
 import { deploymentConfig } from '../../workers/data-refresh/scripts/prepare-ci-config.mjs';
-import { deploymentDetails } from '../../workers/data-refresh/scripts/check-hosted-config.mjs';
-import { checkWarningSecretPlacement } from '../../workers/data-refresh/scripts/check-secret-placement.mjs';
+import { deploymentDetails, monitoringSecretStatus } from '../../workers/data-refresh/scripts/check-hosted-config.mjs';
 import template from '../../workers/data-refresh/wrangler.json';
 import monitoringTemplate from '../../workers/data-refresh/wrangler.monitoring.json';
 
@@ -17,12 +16,12 @@ it('binds the monitoring job to the same namespace without publishing an HTTP en
   expect(monitoring.workers_dev).toBe(false); expect(monitoring.preview_urls).toBe(false);
 });
 
-it('prevents moving an existing warning integration without its destination secret', () => {
-  const binding = { name: 'NRW_API_KEY', type: 'secret_text' };
-  expect(() => checkWarningSecretPlacement({ bindings: [binding] }, { bindings: [] })).toThrow('NRW_API_KEY');
-  expect(() => checkWarningSecretPlacement({ bindings: [binding] }, { bindings: [binding] })).not.toThrow();
-  expect(() => checkWarningSecretPlacement({ bindings: [] }, { bindings: [] })).not.toThrow();
-  expect(() => checkWarningSecretPlacement({}, { bindings: [] })).toThrow('could not be verified');
+it('reports the monitoring secret binding from metadata without including any value', () => {
+  expect(monitoringSecretStatus({ bindings: [{ name: 'NRW_API_KEY', type: 'secret_text' }] })).toBe('configured');
+  expect(monitoringSecretStatus({ bindings: [{ name: 'NRW_API_KEY', type: 'plain_text', text: 'private-fixture' }] }))
+    .toBe('unexpected-type');
+  expect(monitoringSecretStatus({ bindings: [{ name: 'OTHER', type: 'secret_text' }] })).toBe('missing');
+  expect(monitoringSecretStatus({})).toBe('unverified');
 });
 
 it('reads the official nested schedules API result and enabled public address', () => {

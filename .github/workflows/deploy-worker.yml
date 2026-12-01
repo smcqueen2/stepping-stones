@@ -1,32 +1,19 @@
-name: Check and Deploy Data Worker
+name: Check and Deploy Workers
 
 on:
   pull_request:
     branches: ['main']
-    paths:
-      - '.github/workflows/deploy-worker.yml'
-      - 'workers/data-refresh/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.json'
-      - 'vitest.config.ts'
   push:
     branches: ['main']
-    paths:
-      - '.github/workflows/deploy-worker.yml'
-      - 'workers/data-refresh/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.json'
-      - 'vitest.config.ts'
   workflow_dispatch:
     inputs:
+      target:
+        description: Workers to check
+        type: choice
+        options: [both, data, reports]
+        default: both
       deploy:
-        description: 'Deploy to Cloudflare after checks pass (main branch only)'
+        description: Deploy selected Workers after checks pass (main branch only)
         type: boolean
         default: false
 
@@ -35,15 +22,17 @@ permissions:
 
 jobs:
   validate:
-    name: Test and bundle
+    name: Test and check Workers
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      data: ${{ steps.changes.outputs.data }}
+      reports: ${{ steps.changes.outputs.reports }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
@@ -51,26 +40,51 @@ jobs:
             package-lock.json
             workers/data-refresh/package-lock.json
 
-      - name: Install test dependencies
-        run: npm ci
+      - name: Select affected services
+        id: changes
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            data=false
+            reports=false
+            case "$TARGET" in
+              both) data=true; reports=true ;;
+              data) data=true ;;
+              reports) reports=true ;;
+              *) echo '::error::Unknown Worker target.'; exit 1 ;;
+            esac
+            printf 'data=%s\nreports=%s\ncheck_data=%s\ncheck_reports=%s\n' "$data" "$reports" "$data" "$reports" >> "$GITHUB_OUTPUT"
+          else
+            if [[ ! "$BASE_SHA" =~ ^0+$ ]] && ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin "$BASE_SHA"
+            fi
+            node .github/scripts/worker-changes.mjs "$BASE_SHA" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
 
+      - run: npm ci
+      - run: npm test -- --maxWorkers=2
+      - run: npx --no-install tsc --noEmit
       - name: Install pinned Worker tooling
+        if: steps.changes.outputs.check_data == 'true' || steps.changes.outputs.check_reports == 'true'
         run: npm run worker:install
-
-      - name: Test shared data and website behaviour
-        run: npm test -- --maxWorkers=2
-
-      - name: Check TypeScript
-        run: npx --no-install tsc --noEmit
-
-      - name: Bundle Worker without deploying
+      - name: Bundle data Workers
+        if: steps.changes.outputs.check_data == 'true'
         run: npm run worker:check
+      - name: Bundle and test reports Worker
+        if: steps.changes.outputs.check_reports == 'true'
+        run: |
+          npm run reports:check
+          npm run reports:integration
 
-  deploy:
-    name: Deploy production Worker
+  deploy_data:
+    name: Deploy data Workers
     needs: validate
     if: >-
       github.ref == 'refs/heads/main'
+      && needs.validate.outputs.data == 'true'
       && ((github.event_name == 'push' && vars.CLOUDFLARE_WORKER_DEPLOY_ENABLED == 'true')
           || (github.event_name == 'workflow_dispatch' && inputs.deploy))
     runs-on: ubuntu-latest
@@ -86,6 +100,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -105,17 +121,14 @@ jobs:
       - name: Install pinned Worker tooling
         run: npm run worker:install
 
-      - name: Check this is the current main revision
+      - name: Check for newer data Worker changes
         id: revision
         shell: bash
         run: |
-          current_head="$(git ls-remote origin refs/heads/main | cut -f1)"
-          if [ -z "$current_head" ]; then
-            echo '::error::Could not verify the current main revision.'
-            exit 1
-          fi
-          if [ "$current_head" != "$GITHUB_SHA" ]; then
-            echo 'A newer main revision exists; skipping this superseded deployment.'
+          git fetch --no-tags origin refs/heads/main
+          changes="$(node .github/scripts/worker-changes.mjs "$GITHUB_SHA" FETCH_HEAD)"
+          if grep -Fxq 'data=true' <<< "$changes"; then
+            echo 'Newer data Worker changes exist; skipping this deployment.'
             exit 0
           fi
           echo 'current=true' >> "$GITHUB_OUTPUT"
@@ -132,15 +145,82 @@ jobs:
         if: steps.revision.outputs.current == 'true'
         run: node workers/data-refresh/scripts/check-hosted-config.mjs
 
-      - name: Record proof of concept setup
+      - name: Record data deployment
         if: steps.revision.outputs.current == 'true'
         shell: bash
         run: |
           {
-            echo '### Cloudflare data proof of concept'
+            echo '### Cloudflare data deployment'
             echo '- Workers: stepping-stones-data and stepping-stones-monitoring'
             echo '- Schedule: every 15 minutes (UTC)'
             echo "- Classic KV namespace: $CLOUDFLARE_KV_NAMESPACE_ID"
-            echo '- Website data source: unchanged; verify hosted snapshots before switching.'
+            echo '- Website data source: Cloudflare snapshot.'
             echo '- No R2, SST state backend or paid-plan upgrade is provisioned.'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy_reports:
+    name: Deploy community reports Worker
+    needs: validate
+    if: >-
+      github.ref == 'refs/heads/main'
+      && needs.validate.outputs.reports == 'true'
+      && ((github.event_name == 'push' && vars.CLOUDFLARE_REPORTS_DEPLOY_ENABLED == 'true')
+          || (github.event_name == 'workflow_dispatch' && inputs.deploy))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: cloudflare-community-reports-production
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_REPORTS_DATABASE_ID: ${{ vars.CLOUDFLARE_REPORTS_DATABASE_ID }}
+      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: workers/data-refresh/package-lock.json
+      - name: Check required credentials before provisioning
+        shell: bash
+        run: |
+          for setting in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY; do
+            if [ -z "${!setting}" ]; then
+              echo "::error::Configure $setting privately in the repository Actions settings. See docs/community-reports.md."
+              exit 1
+            fi
+          done
+      - run: npm run worker:install
+      - name: Check for newer reports Worker changes
+        id: revision
+        shell: bash
+        run: |
+          git fetch --no-tags origin refs/heads/main
+          changes="$(node .github/scripts/worker-changes.mjs "$GITHUB_SHA" FETCH_HEAD)"
+          if grep -Fxq 'reports=true' <<< "$changes"; then
+            echo 'Newer reports Worker changes exist; skipping this deployment.'
+            exit 0
+          fi
+          echo 'current=true' >> "$GITHUB_OUTPUT"
+
+      - name: Identify deployment token without exposing its value
+        if: steps.revision.outputs.current == 'true'
+        run: node workers/reports/scripts/check-deploy-token.mjs
+      - name: Validate Turnstile secret without submitting a report
+        if: steps.revision.outputs.current == 'true'
+        run: node workers/reports/scripts/check-turnstile.mjs
+      - name: Create or reuse observation storage
+        if: steps.revision.outputs.current == 'true'
+        run: node workers/reports/scripts/provision.mjs
+      - name: Migrate and deploy the reports service
+        if: steps.revision.outputs.current == 'true'
+        run: node workers/reports/scripts/deploy.mjs
+      - name: Check public summary without submitting an observation
+        if: steps.revision.outputs.current == 'true'
+        run: node workers/reports/scripts/check-hosted.mjs

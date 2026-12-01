@@ -16,11 +16,11 @@ The GitHub Pages frontend uses `https://stepping-stones-data.mcqueen-4.workers.d
 
 This proof of concept uses the Wrangler pipeline rather than a framework needing remote deployment state. [The CDK-style research](cloudflare-iac-options.md) is retained for a future decision. The owner reports R2 is enabled, but this pipeline creates no bucket, makes no R2 requests and never changes billing/subscriptions or upgrades a plan. Ensure the account remains on **Workers Free**; enabled R2 is a separate product.
 
-The **Check and Deploy Data Worker** workflow validates relevant PR/main/manual runs with tests, TypeScript and bundling. Configure repository secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`. Start with a main-branch manual run and tick `deploy`; unticked is check-only. Automatic deployments on relevant main pushes additionally require `CLOUDFLARE_WORKER_DEPLOY_ENABLED=true`. PR checks never receive Cloudflare credentials; GitHub workflow permissions remain read-only.
+**Check and Deploy Workers** runs the full test suite and TypeScript check once per run. It bundles the affected Workers and runs the reports integration when the reports service or its local test configuration changes. Test-only and frontend-only edits run the shared checks. Set the repository secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID` to deploy. For a manual data deployment, run on `main`, select **data** and tick **deploy**. Automatic data deployments require relevant service changes on `main` and `CLOUDFLARE_WORKER_DEPLOY_ENABLED=true`. Only deployment jobs receive Cloudflare credentials.
 
 The deployment lists all the account's KV namespaces, reuses the classic namespace named `stepping-stones-data-snapshots`, or creates it if absent. An optional `CLOUDFLARE_KV_NAMESPACE_ID` variable selects a specific existing namespace. A missing explicit ID, duplicate name, non-classic mode, failed listing or malformed response stops setup rather than creating replacement storage. Creation is never blindly retried after a timeout; a new run lists first. Nothing deletes storage.
 
-The public namespace ID is passed to ignored adjacent `wrangler.ci.json` and `wrangler.monitoring.ci.json` files; source configurations stay unchanged and credentials never enter those files. Deployment publishes monitoring first, checks warning-secret placement using binding names only, then publishes the model/public endpoint. Deployments are serialised and skip superseded main revisions before provisioning. If a different infrastructure framework is adopted later, replace the production owner instead of allowing two tools to change the same Worker.
+The public namespace ID is passed to ignored adjacent `wrangler.ci.json` and `wrangler.monitoring.ci.json` files. Deployment publishes monitoring first, then publishes the model and public endpoint. Deployments are serialised and skip superseded service changes before provisioning.
 
 After first setup, record its namespace ID as `CLOUDFLARE_KV_NAMESPACE_ID` to pin subsequent deployments to that storage. This also stops a later run from silently creating empty replacement storage if the original namespace is deleted or becomes inaccessible.
 
@@ -34,9 +34,11 @@ Run **Inspect Data Worker** manually on main to check the public route/schedule 
 
 The combined job still used 13 ms CPU at 14:30 UTC, so the model and monitoring builders now run in separate Workers with the same quarter-hour schedule. The monitoring Worker has no workers.dev or preview HTTP route. Both use the existing classic KV namespace; no R2 or extra paid product is introduced. Two Cron Triggers fit the published Free allowance of five per account, subject to other account usage. Shared KV free quotas still apply.
 
-The public endpoint returns the hourly predictions without the unused `forecast.summary` presentation metadata. A model failure leaves that record's clocks unchanged while new monitoring and warnings can publish. A monitoring failure keeps its prior warning cache while the model updates. Missing, corrupt or unreadable storage leaves warning status unverified. The legacy combined record remains readable while the separate monitoring record is established.
+The public endpoint serves hourly predictions from `latest:v1` and warning data from `monitoring:v1`. The jobs update independently. A model failure leaves its prior clock intact while monitoring can still publish. Monitoring keeps its own prior warning cache. Until monitoring writes its first record, warning status is unverified.
 
-`NRW_API_KEY` belongs on **stepping-stones-monitoring**. CI checks the secret's name when replacing a deployment that has it on the old model Worker. Rotate the key on the monitoring Worker and [verify the next refresh](nrw-monitoring.md#nrw-key-setup-and-rotation).
+New model snapshots omit `live.shortHorizonPrediction`, `config.freshness.severeStaleAfterMinutes` and `config.messaging`. The site uses the hourly forecast, the active freshness threshold and its own user-facing messages. An existing saved model snapshot can still contain these fields until the next model refresh.
+
+`NRW_API_KEY` belongs on **stepping-stones-monitoring**. The hosted diagnostic reports whether the Worker has the encrypted binding. Rotate the key on the monitoring Worker and [verify the next refresh](nrw-monitoring.md#nrw-key-setup-and-rotation).
 
 ## Files and commands
 
@@ -120,6 +122,8 @@ If the Worker fails, the browser retains its last data, marks the update unverif
 
 To roll back an endpoint change, restore the previous `DATA_ENDPOINT` and run the Pages workflow again. Clearing the variable selects the default Cloudflare endpoint. To stop the Cloudflare schedule, set `triggers.crons` to `[]` and deploy that change deliberately.
 
+For a data Worker rollback, use a release that supports both KV records, such as `48ec8d1`. Both releases read the same keys and snapshot schema. After restoring a model record alone, wait for the monitoring Worker to refresh and verify a new warning check.
+
 ## Data integrity and operation
 
 - The model calculation and calibration are unchanged. An isolated comparison against captured pre-refactor provider responses matched the complete live and 24-hour forecast payloads exactly.
@@ -141,9 +145,9 @@ The normal Vite dev server serves the same route for local review. Release the W
 
 ## Free-tier target and checks before leaving it running
 
-The normal schedule uses approximately **192 KV writes and approximately 192 scheduler KV reads per day**, plus two KV reads per visitor snapshot request. Before migration finishes, either job can need an additional legacy-record read. No images, reports, per-visitor provider fetches or R2 bucket are involved.
+The normal schedule uses approximately **192 KV writes and 96 scheduler KV reads per day**, plus two KV reads per visitor snapshot request. The model job writes its record directly. The monitoring job reads its previous warning cache before writing its next record.
 
-Cloudflare's published free allowances currently include 100,000 Worker requests/day and 100,000 KV reads/day, with 1,000 KV writes/day. The free Cron CPU allowance is **10 ms** per invocation; time waiting for network I/O is excluded. Actual CPU under representative provider responses must be checked on Cloudflare after deployment. A successful local run does not prove it fits the hosted CPU limit. If it does not, retain the existing GitHub route while optimising; do not assume a paid upgrade is necessary or approved.
+Cloudflare's published free allowances at the time of the original review included 100,000 Worker requests/day, 100,000 KV reads/day and 1,000 KV writes/day. The free Cron CPU allowance was **10 ms** per invocation, excluding time waiting for network I/O. Use Cloudflare metrics after deployment to measure CPU under representative provider responses.
 
 KV changes can take around sixty seconds or more to become visible in other locations. This adapter requests a 30-second KV read cache TTL; global propagation can still add delay. Cron delivery and free quotas are not guarantees of a timely safety alert.
 
@@ -195,7 +199,7 @@ All 216 tests, TypeScript and both Worker bundles pass. Whole model/monitoring o
 
 A native timezone-conversion experiment matched the original UK labels for 52,560 half-hour timestamps across 2025-2027, but still used 13 ms model CPU / 6 ms monitoring at 19:45 (Inspect `42888088744`), versus 16 / 5 ms at 19:30 (`42885816608`). The full 24-hour forecast, real gauges and frontend loading passed. Timezone conversion for the legacy summary was still unnecessary work: no current frontend code reads `forecast.summary`.
 
-The final Worker therefore calls the shared builder with `includeSummary: false`, omitting only that optional presentation object. GitHub generation and default builder calls retain the original summary and exact captured output. A real builder test compares the full and compact payloads and makes formatting throw if accidentally called; every other value must match exactly. `ForecastPayload.summary` is optional, consistent with the existing loader. All observations, risk calculations, tide timings, states and warning behaviour remain unchanged. Runtime formatting stays lazy for full/default generation, and the no-longer-needed Temporal flag/fast path are removed. No new runtime API or dependency is required. A future UI can derive presentation from the existing hourly predictions; do not put unused formatting back in the scheduled Worker without checking CPU.
+The Worker initially selected the compact payload through an option. With static generation retired, the builder always produces hourly predictions and the browser derives the visible summary from those rows. A builder test checks the public payload and ensures it can be created without locale formatting.
 
 Commit `26e31f8` passed all 217 tests (25 files), TypeScript and both bundles, then deployed successfully ([Worker 42890396982](https://github.com/smcqueen2/stepping-stones/actions/runs/42890396982), [Pages 42890396971](https://github.com/smcqueen2/stepping-stones/actions/runs/42890396971)). The real 20:00 Cron used **10 ms model CPU / 2,005 ms wall** and **6 ms monitoring CPU / 729 ms wall**, both successful with zero exceptions ([Inspect 42890541127](https://github.com/smcqueen2/stepping-stones/actions/runs/42890541127)). Compared with the 19:30 16 ms model baseline, the checked model execution reached the Free allowance, but still has little margin. This is not a guarantee across future responses, sparse-history fallback or an authenticated warning feed.
 

@@ -17,6 +17,21 @@ it('loads all four parts from one Worker request and preserves their individual 
   expect(result.monitoring).toEqual({ status: 'fulfilled', value: data.monitoring });
 });
 
+it('accepts older saved snapshots during the transition away from retired fields', async () => {
+  const data = parts();
+  const snapshot = {
+    schemaVersion: 1,
+    refreshedAt: new Date().toISOString(),
+    ...data,
+    live: { ...data.live, shortHorizonPrediction: { horizonMinutes: 90 } },
+    config: { ...config, freshness: { ...config.freshness, severeStaleAfterMinutes: 360 },
+      messaging: { disclaimer: 'Legacy fixture' } },
+  };
+  const fetcher = vi.fn().mockResolvedValue(response(snapshot));
+  const result = await loadData({ endpoint, signal, fetcher });
+  expect(Object.values(result).every(part => part.status === 'fulfilled')).toBe(true);
+});
+
 it('keeps independent monitoring usable when the Worker has no model yet', async () => {
   const data = parts();
   const fetcher = vi.fn().mockResolvedValue(response({ schemaVersion: 1, refreshedAt: new Date().toISOString(), config, monitoring: data.monitoring }));

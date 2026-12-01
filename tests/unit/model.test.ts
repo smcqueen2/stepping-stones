@@ -1,11 +1,11 @@
 import {
   classifyState,
+  createTideProjector,
   detectExtrema,
   linearTrendPerHour,
-  projectTideLevel,
   riskScore,
   semidiurnalIntervalHours,
-} from '../../src/lib/model';
+} from '../../scripts/lib/forecast-model.mjs';
 
 describe('state classification', () => {
   const thresholds = { likelyPassableMax: 0.45, cautionMax: 0.7 };
@@ -72,7 +72,7 @@ describe('tide projection', () => {
       { type: 'high' as const, time: '2026-07-19T12:00:00Z', value: 2 },
     ];
 
-    const projected = projectTideLevel('2026-07-19T13:00:00Z', extrema, 0, 2);
+    const projected = createTideProjector(extrema, 0, 2)('2026-07-19T13:00:00Z');
 
     expect(projected).toBeGreaterThan(1);
   });

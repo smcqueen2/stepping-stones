@@ -119,48 +119,8 @@ export function createTideProjector(extrema, fallbackMean, fallbackAmplitude) {
   };
 }
 
-export function projectTideLevel(targetTimeIso, extrema, fallbackMean, fallbackAmplitude) {
-  return createTideProjector(extrema, fallbackMean, fallbackAmplitude)(targetTimeIso);
-}
-
 export function riskScore(components, weights) {
   return clamp(
     components.tide * weights.tide + components.river * weights.river + components.rain * weights.rain,
   );
-}
-
-let summaryFormatter;
-function summaryTime(date) {
-  const epoch = date.getTime();
-  if (Number.isNaN(epoch)) return 'Invalid Date';
-  // The compact Worker feed does not use this legacy presentation metadata.
-  summaryFormatter ??= new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
-  });
-  return summaryFormatter.format(date);
-}
-export function summarizeForecast(hours) {
-  if (!hours.length) {
-    return {
-      highestRiskWindow: 'No forecast data',
-      likelyUnpassableHours: 0,
-      cautionHours: 0,
-      likelyPassableHours: 0,
-    };
-  }
-
-  const likelyUnpassableHours = hours.filter((h) => h.state === 'Likely Unpassable').length;
-  const cautionHours = hours.filter((h) => h.state === 'Caution').length;
-  const likelyPassableHours = hours.filter((h) => h.state === 'Likely Passable').length;
-
-  const highest = [...hours].sort((a, b) => b.riskScore - a.riskScore)[0];
-  const date = new Date(highest.timestamp);
-  const timestamp = summaryTime(date);
-
-  return {
-    highestRiskWindow: `${timestamp} (${highest.state})`,
-    likelyUnpassableHours,
-    cautionHours,
-    likelyPassableHours,
-  };
 }

@@ -18,29 +18,22 @@ async function readRecord(env, key) {
 
 /** One model write per run; an unsuccessful calculation never advances its saved clock. */
 export async function refreshModelSnapshot(env, { now = new Date(), model = buildModelData } = {}) {
-  // Once monitoring has migrated, avoid parsing/rewriting the larger combined record.
-  const monitoring = await readRecord(env, monitoringKey);
-  const previous = monitoring ? undefined : await readRecord(env, snapshotKey);
-  // The UI consumes hourly predictions; skip unused locale-formatted summary work on Free.
-  const result = await model({ config, now, includeSummary: false });
+  const result = await model({ config, now });
   const snapshot = {
     schemaVersion: 1,
     refreshedAt: now.toISOString(),
     config, live: result.live, forecast: result.forecast,
-    // Preserve the legacy warning cache during migration; its own timestamps never change here.
-    monitoring: previous?.monitoring,
   };
   await env.SNAPSHOTS.put(snapshotKey, JSON.stringify(snapshot));
   console.log('Data refresh: model fulfilled.');
   return snapshot;
 }
 
-/** Independent monitoring job, including the last-known warning cache across a legacy migration. */
+/** Independent monitoring job with its own last-known warning cache. */
 export async function refreshMonitoringSnapshot(env, { now = new Date(), monitoring = buildMonitoringData } = {}) {
   const previous = await readRecord(env, monitoringKey);
-  const legacy = previous ? undefined : await readRecord(env, snapshotKey);
   const result = await monitoring({ key: env.NRW_API_KEY,
-    previous: (previous?.monitoring ?? legacy?.monitoring)?.floodWarnings, now });
+    previous: previous?.monitoring.floodWarnings, now });
   const snapshot = { schemaVersion: 1, refreshedAt: now.toISOString(), monitoring: result };
   await env.SNAPSHOTS.put(monitoringKey, JSON.stringify(snapshot));
   console.log('Data refresh: monitoring fulfilled.');
@@ -54,7 +47,7 @@ async function readSnapshot(env) {
   return { schemaVersion: 1,
     refreshedAt: newest.refreshedAt,
     config: model?.config ?? config, live: model?.live, forecast: model?.forecast,
-    monitoring: monitoring?.monitoring ?? model?.monitoring };
+    monitoring: monitoring?.monitoring };
 }
 
 function headersFor(request, env) {

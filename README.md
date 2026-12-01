@@ -20,13 +20,13 @@ About and History are separate full page views within the app, using the shared 
 
 The header's **Light/Dark** control starts with the device preference and remembers the visitor's choice. The castle painting follows Ogmore's local lighting cycle.
 
-Readings, forecast and reporting use native dialogs. Closing a dialog returns to the page it was opened from. Reporting is now a simple slider preview opened from the main crossing overlay, rather than a navigation tab. Routes are:
+Readings, forecast and reporting use dialogs. Closing a dialog returns to the page it was opened from. The main crossing overlay links to the report slider. Routes are:
 
 - `#live` – current best-guess state and live inputs.
 - `#forecast` – next 24 hours of likely conditions.
 - `#history` – full page illustrated castle/valley timeline, research sources and local folklore.
 - `#about` – full page project introduction.
-- `#report` – quick condition slider (interface preview; collection deferred).
+- `#report` – submit an anonymous condition observation.
 
 States are:
 
@@ -68,15 +68,15 @@ The generator makes one additional bounded marine request; failure omits timing 
 
 ## Castle and valley history
 
-Open **History** in the main navigation, or use the [published History link](https://smcqueen2.github.io/stepping-stones/#history). The one-page view follows twelve milestones through the castle, Ewenni Priory, Merthyr Mawr and the stepping-stone crossing, using the archived Living landscape design as its starting point.
+Open **History** in the main navigation. The timeline follows fifteen milestones through the castle, Ewenni Priory, Merthyr Mawr and the stepping-stone crossing, using the archived Living landscape design as its starting point. [Published History page](https://smcqueen2.github.io/stepping-stones/#history)
 
-All twelve chapters appear in one continuous vertical page, with normal document scrolling and no pagination or scroll snapping. Each painting retains its watercolour caption overlay, followed by that period's expandable context, date qualifications and source links. A fixed vertical timeline beside the right scrollbar highlights the period at the reading position and fills as the story advances. Dates are clickable jump controls; arrow keys, Home and End move keyboard focus through them, and Enter/Space opens that chapter. Jumps focus the chapter heading and use instant movement for reduced motion. Passive scrolling leaves keyboard focus alone.
+All fifteen chapters appear on one continuous page with normal document scrolling. Each painting has a watercolour caption and expandable context, date qualifications and source links. The fixed timeline highlights the current chapter and fills as you scroll. Its dates are jump controls. Arrow keys, Home and End move keyboard focus through them, and Enter or Space opens the chapter. Jumps focus the chapter heading and use instant movement for reduced motion. Passive scrolling leaves keyboard focus alone.
 
 The timeline stays visible along the right edge, with every date beside its dot and the current period highlighted. Every dot and date is a jump button on desktop and phones, with keyboard navigation and reduced-motion support; there is no dropdown. Small paper-backed date labels remain legible over the watercolours, while headings, caption overlays, artwork credits and source notes leave enough space for them. The compact rail retains at least 24px-high touch targets; in very short windows it can scroll independently and keeps the current period visible. Scroll/resize updates share a scheduled animation frame and skip hidden views; expanding chapter notes recalculates progress. The page keeps native browser scrolling, Back/Forward, shared site links and Back to crossing.
 
 The Hawise/common-land story remains separately labelled undated folklore. Every image caption and alt description explicitly says **AI generated**, while distinguishing estimated reconstructions from present-day-inspired studies. The earlier medieval chapters use intact V3 of the stepping-stones-view reconstruction, labelled as an estimate of the castle and crossing around 1250-1300. The revolt chapter has its own [imagined damaged companion](docs/design/historical-timeline/reconstruction/revolt-aftermath-notes.md), preserving that viewpoint and crossing; its specific broken walls/roofs are speculative. Cadw dates the stones as probably medieval with later revisions, without a founding year: the reconstructed crossing is a plausible interpretation, not proof of its exact date or original arrangement. Later castle paintings already show the stones; the earliest timber phase remains explicitly uncertain. See the [crossing evidence and complete artwork audit](docs/design/historical-timeline/reconstruction/stepping-stones-evidence.md).
 
-The canonical researched copy remains [timeline-content.json](docs/design/historical-timeline/timeline-content.json), with the [research brief](docs/design/historical-timeline/research-brief.md), exact prompts and compressed paintings alongside it. The [castle reconstruction notes](docs/design/historical-timeline/reconstruction/research-notes.md) preserve the photographic references, orientation correction and uncertainty. The application imports these assets directly. The History module/styles load only when the page is first visited, with retry if loading fails; later chapter images use native lazy loading and shared painting URLs. No new package was added. History adds a lazy module of about 7.31 KB gzip and 1.74 KB CSS, plus six compressed paintings totalling about 1.40 MB on use, including the 519 KB intact castle and 480 KB revolt companion.
+The application imports the timeline text and chapter artwork from the design archive, which also holds the research notes, image prompts and source material. The History module and styles load on the first visit with retry if loading fails. Later chapter images use native lazy loading. [Timeline content](docs/design/historical-timeline/timeline-content.json) · [Research brief](docs/design/historical-timeline/research-brief.md) · [Castle reconstruction notes](docs/design/historical-timeline/reconstruction/research-notes.md)
 
 ## Hero animation
 
@@ -122,7 +122,7 @@ The single-scene implementation, page navigation, condition-report preview, wate
 
 GitHub Actions builds and deploys the site to GitHub Pages on pushes to `main` or on demand. The browser loads live readings from the Cloudflare snapshot endpoint.
 
-Two Cloudflare Workers under `workers/data-refresh/` run independent quarter-hour model and monitoring jobs, saving two records in one KV namespace. **Check and Deploy Data Worker** validates pull requests and supports manual deployments. Relevant pushes to `main` deploy automatically when `CLOUDFLARE_WORKER_DEPLOY_ENABLED=true`. See [Worker CI/CD setup and operation](docs/cloudflare-worker.md).
+Two Cloudflare Workers under `workers/data-refresh/` run independent quarter-hour model and monitoring jobs, saving two records in one KV namespace. **Check and Deploy Workers** runs the shared tests and TypeScript check, then checks the affected Workers. On `main`, changes to the data service deploy automatically when `CLOUDFLARE_WORKER_DEPLOY_ENABLED=true`. See [Worker CI/CD setup and operation](docs/cloudflare-worker.md).
 
 [CDK-style TypeScript infrastructure research](docs/cloudflare-iac-options.md) is retained for later. The owner chose the simpler Wrangler route for this proof of concept to reduce billing risk. SST and its R2 state backend are not part of this setup.
 
@@ -198,15 +198,9 @@ npm test
 
 ## Observation feedback loop
 
-**Interface preview only.** On 6 November the owner requested quick anonymous reporting, then explicitly asked not to prepare any backend yet. No backend, database, account setup or production submission endpoint is included in this change.
+Use **Seen the stones? Share conditions** on the crossing overlay, choose one of five slider positions, then select **Submit observation**. The anonymous report is verified by Cloudflare Turnstile and stored in D1. The site shows the count for the previous hour. Reports describe what visitors saw at the crossing. See [how observations are collected and stored](docs/community-reports.md).
 
-Use **Seen the stones? Share conditions** on the main crossing overlay to open a small native modal. A touch/keyboard slider has five visibly marked positions from completely submerged/unpassable to clear and passable, each with a short description. The track dots align with the thumb's five stopping positions. Moving the slider or tapping its current position makes a deliberate choice. **Preview report** confirms that selection locally and explicitly says nothing has been sent. There are no sign-in, date/time, checkbox or notes fields. Close/Escape and existing `#report` links remain supported; the header's separate Report link is removed.
-
-The landing overlay reserves a line for **reports in the last hour**, marked coming soon. There are no simulated counts, requests, cookies or browser-storage writes for reporting. Slider choices do not change the model's prediction or scene. The old inactive FormSubmit placeholder and its form/configuration code were removed.
-
-Deferred until the owner chooses to proceed: shared storage, actual submission/confirmation, a rolling 60-minute count, duplicate/abuse controls and how community observations should be summarised. An anonymous count should be labelled reports rather than verified unique people. These are future requirements, not implemented features. The website can stay on GitHub Pages with a separate service if later chosen; [GitHub Pages is static hosting](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
-
-The previous GitHub issue template and the manual calibration helper remain available separately; this preview does not feed either of them.
+Use the GitHub observation form for detailed notes or supporting photos. The calibration helper takes reviewed observations paired with a model score at the time of each observation.
 
 Threshold tuning helper:
 

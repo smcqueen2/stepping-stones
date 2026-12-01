@@ -6,7 +6,6 @@ import {
   normalizeToRange,
   createTideProjector,
   riskScore,
-  summarizeForecast,
 } from './forecast-model.mjs';
 import { loadPreferredTideStation } from './station-selection.mjs';
 import { futureRainWindow, projectRiverReading, rainfallRows } from './forecast-window.mjs';
@@ -66,10 +65,6 @@ function addHours(date, hours) {
   return new Date(date.getTime() + hours * 3600000);
 }
 
-function addMinutes(date, minutes) {
-  return new Date(date.getTime() + minutes * 60000);
-}
-
 function formatReason(state, freshness) {
   if (freshness.stale) {
     return 'Data feed appears stale; use extra caution and assess conditions in person.';
@@ -98,7 +93,7 @@ function rainInfluence(rainfallMm, probabilityPct, mmForHighRisk) {
   return clamp((rainfallMm / mmForHighRisk) * 0.7 + (probabilityPct / 100) * 0.3);
 }
 
-export async function buildModelData({ config, now = new Date(), fetcher = fetch, includeSummary = true }) {
+export async function buildModelData({ config, now = new Date(), fetcher = fetch }) {
   const parseTime = createTimestampParser();
   const fetchJson = url => requestJson(url, fetcher);
   const from48h = addHours(now, -48);
@@ -248,14 +243,6 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
   const currentScore = riskScore(currentComponents, config.weights);
   const currentState = classifyState(currentScore, config.stateThresholds);
 
-  const shortTarget = iso(addMinutes(now, 90));
-  const shortPrediction = forecastHours.reduce((closest, point) => {
-    if (!closest) return point;
-    const distance = Math.abs(Date.parse(point.timestamp) - Date.parse(shortTarget));
-    const closestDistance = Math.abs(Date.parse(closest.timestamp) - Date.parse(shortTarget));
-    return distance < closestDistance ? point : closest;
-  }, null);
-
   const latestObservationAt =
     Date.parse(riverLatest.time) > Date.parse(tideLatest.time) ? riverLatest.time : tideLatest.time;
   const oldestObservationAt =
@@ -307,19 +294,11 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
       state: currentState,
       reason: formatReason(currentState, freshness),
     },
-    shortHorizonPrediction: {
-      horizonMinutes: 90,
-      predictedRiverLevelM: Number((shortPrediction?.projectedRiverLevelM ?? riverLatest.value).toFixed(3)),
-      projectedTideLevelMAOD: Number((shortPrediction?.projectedTideLevelMAOD ?? tideLatest.value).toFixed(3)),
-      riskScore: Number((shortPrediction?.riskScore ?? currentScore).toFixed(3)),
-      state: shortPrediction?.state ?? currentState,
-    },
   };
 
   const forecast = {
     generatedAt: iso(now),
     horizonHours: 24,
-    ...(includeSummary ? { summary: summarizeForecast(forecastHours) } : {}),
     hours: forecastHours,
   };
 

@@ -15,18 +15,16 @@ function fixture(): OutlookData {
     freshness: { generatedAt: iso(-5), latestObservationAt: iso(-10), ageMinutes: 5, stale: false },
     current: { riverLevelM: .8, tideLevelMAOD: -1.2, riverTrendMPerHour: .1, tideTrendMPerHour: .2,
       riskScore: .3, riskComponents: { river: .3, tide: .3, rain: .3 }, state: 'Likely Passable', reason: 'Lower predicted risk.' },
-    shortHorizonPrediction: { horizonMinutes: 90, predictedRiverLevelM: 1, projectedTideLevelMAOD: 0, riskScore: .9, state: 'Likely Unpassable' },
   };
   const hour = (at: number, risk: number): ForecastHour => ({
     timestamp: iso(at), projectedRiverLevelM: 1.1, projectedTideLevelMAOD: 2.2, rainfallMm: .5, precipitationProbabilityPct: 60,
     riskComponents: { tide: risk, river: risk, rain: risk }, riskScore: risk,
     state: risk < .45 ? 'Likely Passable' : risk < .7 ? 'Caution' : 'Likely Unpassable',
   });
-  return { live, monitoring: monitoringFixture(now), config: { freshness: { staleAfterMinutes: 120, severeStaleAfterMinutes: 360 },
+  return { live, monitoring: monitoringFixture(now), config: { freshness: { staleAfterMinutes: 120 },
     stateThresholds: { likelyPassableMax: .45, cautionMax: .7 }, weights,
-    rainScaling: { millimetresForHighRisk: 5 }, messaging: { disclaimer: '', staleWarning: '' } },
+    rainScaling: { millimetresForHighRisk: 5 } },
     forecast: { generatedAt: iso(-5), horizonHours: 24,
-    summary: { highestRiskWindow: '', likelyUnpassableHours: 1, cautionHours: 1, likelyPassableHours: 1 },
     hours: [hour(-40, .99), hour(20, .3), hour(80, .55), hour(200, .85)] } };
 }
 
