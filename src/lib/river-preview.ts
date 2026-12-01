@@ -137,7 +137,7 @@ function makeTextureLayers(context: CanvasRenderingContext2D, painting: HTMLImag
 }
 
 /** Composite each river mode over the same painting and water-level masks. */
-export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTMLElement, status: HTMLElement) {
+export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTMLElement | null, status: HTMLElement | null) {
   const context = canvas.getContext('2d');
   const painting = document.querySelector<HTMLImageElement>('#river-painting');
   const highWater = document.querySelector<HTMLImageElement>('#river-high');
@@ -148,8 +148,8 @@ export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTM
   await Promise.all([painting.decode(), mask.decode()]);
   const selectMask = makeRiverMasks(mask);
   const drawTexture = makeTextureLayers(context, painting);
-  const modes = Array.from(controls.querySelectorAll<HTMLButtonElement>('button[data-river-mode]'));
-  const strengths = Array.from(controls.querySelectorAll<HTMLButtonElement>('button[data-river-strength]'));
+  const modes = Array.from(controls?.querySelectorAll<HTMLButtonElement>('button[data-river-mode]') ?? []);
+  const strengths = Array.from(controls?.querySelectorAll<HTMLButtonElement>('button[data-river-strength]') ?? []);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let selected: RiverMode = 'flow-map';
   let strength: CurrentStrength = 'auto';
@@ -205,8 +205,10 @@ export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTM
     canvas.style.visibility = animated ? '' : 'hidden';
     canvas.dataset.riverMode = selected;
     canvas.dataset.waterState = active ? 'running' : animated ? 'paused' : 'still';
-    status.hidden = !motion.matches;
-    status.textContent = motion.matches ? 'River animation is paused by your reduced-motion setting.' : '';
+    if (status) {
+      status.hidden = !motion.matches;
+      status.textContent = motion.matches ? 'River animation is paused by your reduced-motion setting.' : '';
+    }
     if (active && !frame) {
       lastDraw = 0;
       frame = requestAnimationFrame(draw);
@@ -248,7 +250,7 @@ export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTM
   motion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   [...modes, ...strengths].forEach(button => { button.disabled = false; });
-  controls.addEventListener('click', choose);
+  controls?.addEventListener('click', choose);
   resize();
   sync();
 
@@ -258,7 +260,7 @@ export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTM
     size.disconnect();
     motion.removeEventListener('change', sync);
     document.removeEventListener('visibilitychange', sync);
-    controls.removeEventListener('click', choose);
+    controls?.removeEventListener('click', choose);
     canvas.style.visibility = 'hidden';
   };
 }

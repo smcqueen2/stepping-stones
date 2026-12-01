@@ -78,6 +78,17 @@ describe('lighting clock and preview controls', () => {
     expect(document.querySelector('button[data-lighting-mode="live"]')?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('updates the automatic lighting and site clock without preview controls', () => {
+    document.querySelector('#scene-lighting')!.remove();
+    document.querySelector('#scene-light-label')!.remove();
+    dispose = installSceneLighting();
+    const hero = document.querySelector<HTMLElement>('.hero-art')!;
+    expect(hero.dataset.lighting).toBe('day');
+    expect(hero.dataset.lightingMode).toBe('live');
+    vi.advanceTimersByTime(60_000);
+    expect(document.querySelector('#scene-local-time')?.textContent).toBe('13:01 BST');
+  });
+
   it('loads the painted moon only when stars become visible and reuses it on later previews', async () => {
     dispose = installSceneLighting();
     const moon = document.querySelector<HTMLImageElement>('.hero-moon')!;

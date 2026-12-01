@@ -150,7 +150,7 @@ async function startRiverPreview(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#river-preview');
   const controls = document.getElementById('scene-water');
   const status = document.getElementById('scene-water-status');
-  if (!canvas || !controls || !status) return;
+  if (!canvas) return;
   try {
     const { mountRiverPreview } = await import('./lib/river-preview');
     if (animationsDisposed) return;
@@ -160,8 +160,10 @@ async function startRiverPreview(): Promise<void> {
   } catch (error) {
     canvas.style.visibility = 'hidden';
     canvas.dataset.waterState = 'unavailable';
-    status.hidden = false;
-    status.textContent = 'River animation is unavailable.';
+    if (status) {
+      status.hidden = false;
+      status.textContent = 'River animation is unavailable.';
+    }
     console.warn('Using the still river illustration.', error);
   }
 }

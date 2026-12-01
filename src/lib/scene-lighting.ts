@@ -46,8 +46,8 @@ export function installSceneLighting(): () => void {
   const control = document.querySelector<HTMLElement>('#scene-lighting');
   const time = document.querySelector<HTMLTimeElement>('#scene-local-time');
   const phase = document.querySelector<HTMLElement>('#scene-light-label');
-  if (!hero || !control || !time || !phase) return () => {};
-  const buttons = Array.from(control.querySelectorAll<HTMLButtonElement>('button[data-lighting-mode]'));
+  if (!hero || !time) return () => {};
+  const buttons = Array.from(control?.querySelectorAll<HTMLButtonElement>('button[data-lighting-mode]') ?? []);
   const moon = hero.querySelector<HTMLImageElement>('.hero-moon');
 
   let mode: LightingMode = 'live';
@@ -84,7 +84,7 @@ export function installSceneLighting(): () => void {
     }
     time!.dateTime = now.toISOString();
     time!.textContent = light.clock;
-    phase!.textContent = light.label;
+    if (phase) phase.textContent = light.label;
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lightingMode === mode)));
   }
 
@@ -100,14 +100,14 @@ export function installSceneLighting(): () => void {
 
   function changeMode(event: Event): void {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-lighting-mode]');
-    if (!button || !control!.contains(button)) return;
+    if (!button || !control?.contains(button)) return;
     const value = button.dataset.lightingMode;
     mode = value === 'dawn' || value === 'day' || value === 'dusk' || value === 'night' ? value : 'live';
     update();
   }
 
   buttons.forEach(button => { button.disabled = false; });
-  control.addEventListener('click', changeMode);
+  control?.addEventListener('click', changeMode);
   document.addEventListener('visibilitychange', sync);
   update();
   sync();
@@ -118,7 +118,7 @@ export function installSceneLighting(): () => void {
     hero.dataset.skyMotion = 'paused';
     window.clearTimeout(timer);
     buttons.forEach(button => { button.disabled = true; });
-    control.removeEventListener('click', changeMode);
+    control?.removeEventListener('click', changeMode);
     document.removeEventListener('visibilitychange', sync);
   };
 }

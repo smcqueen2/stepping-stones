@@ -95,8 +95,8 @@ export function installSceneWeather(): () => void {
   const hero = document.querySelector<HTMLElement>('.hero-art');
   const controls = document.querySelector<HTMLElement>('#scene-weather');
   const status = document.querySelector<HTMLElement>('#scene-weather-label');
-  if (!hero || !controls || !status) return () => {};
-  const buttons = Array.from(controls.querySelectorAll<HTMLButtonElement>('button[data-weather-mode]'));
+  if (!hero) return () => {};
+  const buttons = Array.from(controls?.querySelectorAll<HTMLButtonElement>('button[data-weather-mode]') ?? []);
   const windControls = document.querySelector<HTMLElement>('#scene-wind');
   const windButtons = Array.from(windControls?.querySelectorAll<HTMLButtonElement>('button[data-wind-mode]') ?? []);
   const snowArt = Array.from(hero.querySelectorAll<HTMLImageElement>('img[data-snow-art]'));
@@ -130,16 +130,18 @@ export function installSceneWeather(): () => void {
     hero!.style.setProperty('--weather-fog', activeVisual.fog.toFixed(3));
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.weatherMode === mode)));
     windButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.windMode === windMode)));
-    const parts = [mode === 'live'
-      ? fresh ? weather!.description : failed || weather ? 'Live weather unavailable' : 'Loading Ogmore weather…'
-      : `${previewLabels[mode]} preview`];
-    parts.push(windMode === 'live'
-      ? fresh ? `wind ${Math.round(weather!.windMph)} mph, gusts ${Math.round(weather!.gustMph)} mph` : 'Live wind unavailable'
-      : `${windLabels[windMode]} preview`);
-    if (fresh && (mode === 'live' || windMode === 'live')) {
-      parts.push(clock.format(weather!.observedAt), `modelled weather${failed ? ' · update delayed' : ''}`);
+    if (status) {
+      const parts = [mode === 'live'
+        ? fresh ? weather!.description : failed || weather ? 'Live weather unavailable' : 'Loading Ogmore weather…'
+        : `${previewLabels[mode]} preview`];
+      parts.push(windMode === 'live'
+        ? fresh ? `wind ${Math.round(weather!.windMph)} mph, gusts ${Math.round(weather!.gustMph)} mph` : 'Live wind unavailable'
+        : `${windLabels[windMode]} preview`);
+      if (fresh && (mode === 'live' || windMode === 'live')) {
+        parts.push(clock.format(weather!.observedAt), `modelled weather${failed ? ' · update delayed' : ''}`);
+      }
+      status.textContent = parts.join(' · ');
     }
-    status!.textContent = parts.join(' · ');
 
     // Fetch the extra artwork only when snow is first requested. It remains
     // available for later previews and for the static/reduced-motion scene.
@@ -194,7 +196,7 @@ export function installSceneWeather(): () => void {
 
   function changeMode(event: Event): void {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-weather-mode]');
-    if (!button || !controls!.contains(button)) return;
+    if (!button || !controls?.contains(button)) return;
     const value = button.dataset.weatherMode;
     mode = value === 'clear' || value === 'cloudy' || value === 'rain' || value === 'snow' ? value : 'live';
     render();
@@ -212,7 +214,7 @@ export function installSceneWeather(): () => void {
 
   buttons.forEach(button => { button.disabled = false; });
   windButtons.forEach(button => { button.disabled = false; });
-  controls.addEventListener('click', changeMode);
+  controls?.addEventListener('click', changeMode);
   windControls?.addEventListener('click', changeWind);
   document.addEventListener('visibilitychange', sync);
   render();
@@ -222,7 +224,7 @@ export function installSceneWeather(): () => void {
     request?.abort();
     window.clearTimeout(requestTimeout);
     window.clearTimeout(timer);
-    controls.removeEventListener('click', changeMode);
+    controls?.removeEventListener('click', changeMode);
     windControls?.removeEventListener('click', changeWind);
     document.removeEventListener('visibilitychange', sync);
     buttons.forEach(button => { button.disabled = true; });

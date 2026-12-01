@@ -27,6 +27,13 @@ export default defineConfig(({ mode }) => {
   dataEndpoint(env.VITE_DATA_ENDPOINT);
   reportsEndpoint(env.VITE_REPORTS_ENDPOINT);
   return { base: './',
-    plugins: [{ name: 'level-history-preview', configureServer: server => installLevelHistoryPreview(server.middlewares) }],
+    plugins: [
+      { name: 'level-history-preview', configureServer: server => installLevelHistoryPreview(server.middlewares) },
+      {
+        name: 'dev-scene-controls',
+        apply: 'build',
+        transformIndexHtml: html => html.replace(/^[ \t]*<!-- dev:scene -->[\s\S]*?<!-- \/dev:scene -->\r?\n/m, ''),
+      },
+    ],
     server: { proxy: { '/api/reports': { target: 'http://127.0.0.1:8788' } } } };
 });

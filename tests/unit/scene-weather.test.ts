@@ -103,6 +103,16 @@ describe('live weather and manual scene buttons', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('applies live weather without the developer controls or caption', async () => {
+    document.body.innerHTML = '<div class="hero-art"></div>';
+    fetchMock.mockResolvedValue({ ok: true, json: async () => payload({ weather_code: 61 }) });
+    dispose = installSceneWeather();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(getSceneWeatherVisual().rain).toBeGreaterThan(0);
+    expect(document.querySelector<HTMLElement>('.hero-art')?.dataset.windMode).toBe('live');
+  });
+
   it('keeps a manual choice when the live request finishes and restores Live on demand', async () => {
     dispose = installSceneWeather();
     clickWind('windy');

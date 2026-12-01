@@ -14,7 +14,7 @@ This website provides **guidance only**. It does **not** guarantee safe crossing
 
 The landing page is one fixed watercolour scene, with the castle and stepping stones visible together. A persistent crossing-outlook overlay offers **Now**, **+1 hour** and **+3 hours**. Selecting an hour in the full forecast also updates the same scene. The camera never follows scrolling. On narrow screens the overlay overlaps the bottom edge of the complete painting, keeping the route visible.
 
-Phone portrait and short landscape windows use a flowing layout so the outlook cannot escape above the header. Main forecast/scene controls have 44-pixel touch targets, supporting copy is larger, and the compact Scene toggle leaves more of the castle visible. The Scene panel scrolls within the available height; dialog headings keep their Close button visible. Safe-area padding supports phone cutouts, and native input text remains at least 16 pixels on narrow screens.
+Phone portrait and short landscape windows use a flowing layout so the outlook cannot escape above the header. Main forecast controls have 44-pixel touch targets, supporting copy is larger, and dialog headings keep their Close button visible. Safe-area padding supports phone cutouts, and native input text remains at least 16 pixels on narrow screens.
 
 About and History are separate full page views within the app, using the shared header and a Back to crossing link. Changing views updates the document title, current navigation and heading focus, and supports browser Back/Forward. Their existing hash links still work on direct visits and reloads, including GitHub Pages without server rewrites. The crossing scene remains mounted while hidden, preserving scene settings. History stays mounted after its first visit; its timeline follows the current scroll position.
 
@@ -78,7 +78,9 @@ The canonical researched copy remains [timeline-content.json](docs/design/histor
 
 ## Hero animation
 
-The river uses a lazy-loaded Canvas 2D renderer. Open **Scene → Water** to choose **Flow map**, **Simulated wakes** or **Still**. Flow map is the default. Its authored current guides watercolour strokes downstream at different speeds and bends them around the exposed stones. Simulated wakes advances a small two-dimensional fluid grid and carries foam along the resulting velocity field. Both modes use the same water-level artwork and masks.
+The public scene uses automatic lighting, weather, and current strength. The river uses a lazy-loaded Canvas 2D renderer with **Flow map** as the default. Its authored current guides watercolour strokes downstream at different speeds and bends them around the exposed stones.
+
+With `npm run dev`, open **Scene → Water** to choose **Flow map**, **Simulated wakes** or **Still**. Simulated wakes advances a small two-dimensional fluid grid and carries foam along the resulting velocity field. Both modes use the same water-level artwork and masks. Production builds omit the Scene panel.
 
 **Current strength → Auto** uses the selected crossing outlook to vary animation speed. **Gentle**, **Moderate** and **Strong** set the visual speed and the contrast of the moving water. These presets control the animation independently of the stone coverage and crossing guidance. The speed is an illustration of conditions rather than a measurement of the river's flow rate.
 
@@ -90,7 +92,7 @@ Both canvases cap drawing at 30 fps and pause offscreen or in a hidden tab. The 
 
 The illustration follows the light at Ogmore using [SunCalc](https://github.com/mourner/suncalc) 2.1.1 and the same location as the rainfall feed (51.4759, -3.6206). Solar altitude drives gradual dawn, daylight, dusk and night colour washes, so transitions follow the seasons. The clock uses `Europe/London`, including GMT/BST changes. There is no location permission or extra data request.
 
-Open **Scene** at the top right of the painting to find the **Light**, **Weather** and **Wind** controls. Light previews each phase; **Live** resumes local time. Previews are labelled and reloads always return to live mode. The moon and stars are decorative. The complete painting, including moving water and trees, receives the lighting; page text and condition indicators retain their existing colours.
+In development, **Scene** also offers **Light**, **Weather** and **Wind** controls. Light previews each phase, and **Live** resumes local time. Previews are labelled and reloads return to live mode. The complete painting, including moving water and trees, receives the lighting.
 
 The night sky has an AI-generated watercolour crescent moon and eighteen softly painted-looking stars. Stars brighten and settle at different speeds and phases, with no hard blinking. Both layers sit behind the actual castle and tree silhouettes; narrow/short views place the moon on the left, clear of the Scene button. Clouds and fog soften their visibility while retaining some light through the illustrative cloud treatment. Daylight hides them. The crescent is decorative and does not show the actual lunar phase or position.
 
@@ -102,7 +104,7 @@ Lighting refreshes each minute, pauses its timer in hidden tabs and catches up w
 
 ### Weather and manual scenes
 
-The scene fetches [Open-Meteo current modelled weather](https://open-meteo.com/en/docs) for Ogmore every 15 minutes while the tab is visible. A 15-minute local cache avoids duplicate requests on reload. The caption shows the model timestamp and wind/gust speeds in mph, with attribution. These are modelled conditions, rather than a sensor at the castle. Data older than an hour, invalid units and incomplete responses are rejected; requests time out after 10 seconds. If weather is unavailable, the scene uses neutral conditions and manual previews remain available.
+The scene fetches [Open-Meteo current modelled weather](https://open-meteo.com/en/docs) for Ogmore every 15 minutes while the tab is visible. A 15-minute local cache avoids duplicate requests on reload. The developer panel caption shows the model timestamp and wind/gust speeds in mph. The About page credits the weather source. Data older than an hour, invalid units and incomplete responses are rejected. Requests time out after 10 seconds. If weather is unavailable, the scene uses neutral conditions.
 
 Weather codes and precipitation amounts control rain or snow; cloud cover softens the sky and hides stars, and fog adds a mist wash. Wind and gust speeds increase tree bending within a fixed limit, with a wider castle guard for stronger movement. Two layers of rain streaks or drifting snowflakes are composited in the existing OGL draw pass. The effects remain decorative; crossing assessments continue to use the generated river/tide/forecast data.
 
