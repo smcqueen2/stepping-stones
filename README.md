@@ -18,6 +18,8 @@ Phone portrait and short landscape windows use a flowing layout so the outlook c
 
 About and History are separate full page views within the app, using the shared header and a Back to crossing link. Changing views updates the document title, current navigation and heading focus, and supports browser Back/Forward. Their existing hash links still work on direct visits and reloads, including GitHub Pages without server rewrites. The crossing scene remains mounted while hidden, preserving scene settings. History stays mounted after its first visit; its timeline follows the current scroll position.
 
+The header's **Light/Dark** control starts with the device preference and remembers the visitor's choice. The castle painting follows Ogmore's local lighting cycle.
+
 Readings, forecast and reporting use native dialogs. Closing a dialog returns to the page it was opened from. Reporting is now a simple slider preview opened from the main crossing overlay, rather than a navigation tab. Routes are:
 
 - `#live` – current best-guess state and live inputs.
@@ -118,9 +120,9 @@ The single-scene implementation, page navigation, condition-report preview, wate
 
 ## Data pipeline
 
-Runtime is frontend-only, with live JSON generated server-side in GitHub Actions. The workflow requests a 15-minute schedule; actual scheduled starts can be delayed:
+GitHub Actions builds and deploys the site to GitHub Pages on pushes to `main` or on demand. The browser loads live readings from the Cloudflare snapshot endpoint.
 
-The **Cloudflare Workers Free + classic KV proof of concept** under `workers/data-refresh/` runs independent quarter-hour model and monitoring jobs, saving two records in one KV namespace and serving the same public snapshot format. The site stays on GitHub Pages. **Check and Deploy Data Worker** validates pull requests and supports a checked manual deployment; relevant main pushes deploy automatically when `CLOUDFLARE_WORKER_DEPLOY_ENABLED=true`. The pipeline uses a private token and account-ID variable, creates/reuses its named KV namespace, and needs no R2 deployment state. Check-only manual runs are the default; deployment and website cutover are separate. See [Worker CI/CD setup, local checks, cutover and rollback](docs/cloudflare-worker.md). Wrangler is isolated from the frontend bundle. Existing calibration, source roles and the reporting-backend hold remain unchanged.
+Two Cloudflare Workers under `workers/data-refresh/` run independent quarter-hour model and monitoring jobs, saving two records in one KV namespace. **Check and Deploy Data Worker** validates pull requests and supports manual deployments. Relevant pushes to `main` deploy automatically when `CLOUDFLARE_WORKER_DEPLOY_ENABLED=true`. See [Worker CI/CD setup and operation](docs/cloudflare-worker.md).
 
 [CDK-style TypeScript infrastructure research](docs/cloudflare-iac-options.md) is retained for later. The owner chose the simpler Wrangler route for this proof of concept to reduce billing risk. SST and its R2 state backend are not part of this setup.
 
@@ -133,18 +135,13 @@ The **Cloudflare Workers Free + classic KV proof of concept** under `workers/dat
 
 The generator selects the next 24 future hourly rows from the provider's two-day response. River trend projects from the actual observation timestamp, rather than a row's position in a midnight-based array. Both source timestamps inform freshness. All displayed times use Europe/London; forecast rows distinguish BST/GMT across the autumn clock change.
 
-Generated files:
-
-- `public/data/live.json`
-- `public/data/forecast.json`
-- `public/data/config.json`
-- `public/data/monitoring.json` — independent local station readings and official NRW warning status
+The public snapshot at `/data/snapshot.json` contains the live model, forecast, model configuration and independent monitoring data.
 
 Keepers Lodge now supplies the home-page river number/graph. Penybont is a separate tidal-river measurement in Readings. Neither local gauge's metres/datum is substituted into the model, coastal mAOD gauge or estimated high/low guide. Fresh local readings remain visible when the model is unavailable. The home page identifies the model's existing Bridgend/regional inputs.
 
 Official NRW warnings use the supported v3 API, filtered to two local warning areas and two explicitly labelled wider alert areas. A warning/severe warning makes the advice **Do not cross**; an alert sets at least **Caution**. Model scores, future estimates and water illustration are preserved separately. Successful fresh empty feeds, withdrawals, unavailable data and last-known warnings are handled distinctly. Warning verification expires after 45 minutes and never turns a failed request into “no warnings”.
 
-**One-time setup:** subscribe to NRW's free Live Flood Warnings & Alerts API product and add its subscription key as the repository Actions secret **`NRW_API_KEY`**, then run the Pages workflow. Until configured, local gauges work and official warning status is explicitly unavailable. The key never enters frontend code or public JSON. Full setup, curated area sources, failure/cache behaviour, tests and remaining live-authentication/calibration limits: [NRW monitoring notes](docs/nrw-monitoring.md).
+Save or rotate **`NRW_API_KEY`** in the Cloudflare secret settings for **stepping-stones-monitoring**. The next scheduled refresh uses the saved key. See [NRW monitoring and rotation steps](docs/nrw-monitoring.md#nrw-key-setup-and-rotation).
 
 ## Forecast model defaults
 
@@ -154,7 +151,7 @@ Hourly risk score blends:
 - River component: `0.35`
 - Rain component: `0.20`
 
-State thresholds (from `config.json`):
+State thresholds in `workers/data-refresh/model-config.json`:
 
 - `< 0.45` => Likely Passable
 - `0.45 to < 0.70` => Caution
@@ -164,9 +161,10 @@ State thresholds (from `config.json`):
 
 ```bash
 npm install
-npm run generate:data
 npm run dev
 ```
+
+Vite proxies the hosted snapshot for local development. Set `VITE_DATA_ENDPOINT` in an ignored local env file to use a different Worker during development.
 
 ### Preview on a phone over Wi-Fi
 
@@ -186,10 +184,10 @@ adb -d reverse tcp:5173 tcp:5173
 
 Open **http://localhost:5173/** in Chrome on the connected phone. The mapping uses USB and must be recreated after disconnecting/reconnecting. Remove just this preview mapping with `adb -d reverse --remove tcp:5173`; leave any other development mappings intact. This does not require router changes. See [Chrome's USB port-forwarding guide](https://developer.chrome.com/docs/devtools/remote-debugging/local-server).
 
-Build with fresh generated data:
+Build the site:
 
 ```bash
-npm run build:with-data
+npm run build
 ```
 
 Run tests:

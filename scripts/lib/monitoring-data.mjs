@@ -2,7 +2,7 @@ import { LOCAL_STATIONS, fetchLocalGauge } from './local-monitoring.mjs';
 import { fetchWarnings } from './nrw-warnings.mjs';
 import { createTimestampParser } from './recent-levels.mjs';
 
-/** Runtime-independent payload builder shared by Actions and the scheduled Worker. */
+/** Build the monitoring payload for the scheduled Worker. */
 export async function buildMonitoringData({ key, previous, now = new Date(), fetcher = fetch } = {}) {
   const parseTime = createTimestampParser();
   const fetchJson = async url => {

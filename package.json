@@ -9,7 +9,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:watch": "vitest",
-    "generate:data": "node scripts/generate-all-data.mjs",
     "worker:install": "npm --prefix workers/data-refresh ci",
     "worker:dev": "npm --prefix workers/data-refresh run dev",
     "worker:dev:monitoring": "npm --prefix workers/data-refresh run dev:monitoring",
@@ -21,8 +20,7 @@
     "reports:migrate:local": "node workers/data-refresh/node_modules/wrangler/bin/wrangler.js d1 migrations apply REPORTS --local --config workers/reports/wrangler.local.json",
     "reports:check": "node workers/data-refresh/node_modules/wrangler/bin/wrangler.js deploy --dry-run --config workers/reports/wrangler.json --outdir workers/reports/dist",
     "reports:integration": "node workers/reports/scripts/integration.mjs",
-    "calibrate:observations": "node scripts/calibrate-observations.mjs",
-    "build:with-data": "npm run generate:data && npm run build"
+    "calibrate:observations": "node scripts/calibrate-observations.mjs"
   },
   "repository": {
     "type": "git",

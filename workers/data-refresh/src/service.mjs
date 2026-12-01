@@ -1,4 +1,4 @@
-import config from '../../../public/data/config.json' with { type: 'json' };
+import config from '../model-config.json' with { type: 'json' };
 import { buildModelData } from '../../../scripts/lib/model-data.mjs';
 import { buildMonitoringData } from '../../../scripts/lib/monitoring-data.mjs';
 import { serveLevelHistory } from './level-history.mjs';

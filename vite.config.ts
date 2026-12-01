@@ -24,7 +24,7 @@ function installLevelHistoryPreview(middlewares: Connect.Server) {
 export default defineConfig(({ mode }) => {
   // Reject credential-bearing or invalid endpoint settings before they enter a public bundle.
   const env = loadEnv(mode, process.cwd(), 'VITE_');
-  dataEndpoint(env.VITE_DATA_ENDPOINT);
+  const snapshot = new URL(dataEndpoint(env.VITE_DATA_ENDPOINT));
   reportsEndpoint(env.VITE_REPORTS_ENDPOINT);
   return { base: './',
     plugins: [
@@ -35,5 +35,13 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml: html => html.replace(/^[ \t]*<!-- dev:scene -->[\s\S]*?<!-- \/dev:scene -->\r?\n/m, ''),
       },
     ],
-    server: { proxy: { '/api/reports': { target: 'http://127.0.0.1:8788' } } } };
+    server: { proxy: {
+      // The public Worker only allows the Pages origin. Dev browsers fetch through Vite.
+      '^/data/snapshot\\.json(?:\\?|$)': {
+        target: snapshot.origin,
+        changeOrigin: true,
+        configure: proxy => proxy.on('proxyReq', request => request.removeHeader('Origin')),
+      },
+      '/api/reports': { target: 'http://127.0.0.1:8788' },
+    } } };
 });

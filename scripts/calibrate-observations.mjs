@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 const observationsPath = process.argv[2] || path.join(rootDir, 'data/observations.json');
-const configPath = path.join(rootDir, 'public/data/config.json');
+const configPath = path.join(rootDir, 'workers/data-refresh/model-config.json');
 
 function statePenalty(predicted, observed) {
   if (predicted === observed) return 0;

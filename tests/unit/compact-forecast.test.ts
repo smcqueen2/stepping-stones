@@ -1,5 +1,5 @@
 import { buildModelData } from '../../scripts/lib/model-data.mjs';
-import config from '../../public/data/config.json';
+import config from '../../workers/data-refresh/model-config.json';
 
 const now = new Date('2026-11-10T12:00:00Z');
 afterEach(() => vi.restoreAllMocks());
@@ -40,7 +40,18 @@ it('omits only unused summary metadata while retaining every prediction and avoi
   try {
     const compact = await buildModelData({ config, now, fetcher, includeSummary: false });
     expect(compact).toEqual({ ...full, forecast });
+    expect(compact.live).toMatchObject({
+      sourceStations: expect.any(Array),
+      current: { state: expect.stringMatching(/^(Likely Passable|Caution|Likely Unpassable)$/) },
+      shortHorizonPrediction: { horizonMinutes: expect.any(Number) },
+    });
+    expect(Number.isFinite(Date.parse(compact.live.generatedAt))).toBe(true);
     expect(compact.forecast.hours).toHaveLength(24);
+    for (const hour of compact.forecast.hours) {
+      expect(Date.parse(hour.timestamp)).toBeGreaterThanOrEqual(now.getTime());
+      expect(hour.riskScore).toBeTypeOf('number');
+      expect(hour.state).toMatch(/^(Likely Passable|Caution|Likely Unpassable)$/);
+    }
     expect(compact.forecast).not.toHaveProperty('summary');
     expect(formatting).not.toHaveBeenCalled();
   } finally {

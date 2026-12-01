@@ -1,6 +1,6 @@
 # Local NRW readings and official warnings
 
-Implemented 7 November 2026 within the existing static GitHub Pages / Actions architecture. No new runtime dependency, paid service or reporting backend.
+Implemented 7 November 2026. The GitHub Pages site now reads official flood warnings from the Cloudflare monitoring Worker.
 
 ## What changes and what stays calibrated separately
 
@@ -58,25 +58,22 @@ Warning **check time** is separate from issue/message time. An old message can s
 
 NRW requests have a 15-second timeout; browser data requests have the existing 10-second timeout. Demonstrably old intermediary cache responses are rejected. Dates must include an explicit zone/offset; the integration deliberately does not guess the meaning of unqualified provider times. All display times use Europe/London with GMT/BST.
 
-## Build, caching and failure isolation
+## Refresh, caching and failure isolation
 
-`npm run generate:data` now invokes `scripts/generate-all-data.mjs`, which runs the unchanged environmental-model generation alongside the new monitoring generation. Local station requests and the warning request also run independently. `public/data/monitoring.json` contains only normalised public measurements/statuses, not credentials or raw error bodies. Its committed bootstrap contains unavailable states, not fictional live readings.
+The monitoring Worker refreshes the local station measurements and NRW warnings independently of the environmental model. The public snapshot contains normalised measurements and statuses.
 
-If the model fails but monitoring succeeds, the new monitoring/warning snapshot can still deploy. Existing model files retain their original timestamps and expire normally. If monitoring cannot publish but the model can, the previous monitoring file's timestamps are retained and warning verification expires normally. If neither pipeline can publish, the command fails. API-level failures are represented as explicit unavailable statuses within a successful monitoring output.
+Each Worker keeps its own timestamps in KV. If a job fails to publish, its previous snapshot ages normally while the other job can still publish. If the NRW request fails, the monitoring payload marks warnings unavailable and carries forward any last successful status with its original check time.
 
-Only a successfully parsed warning response updates `.cache/nrw-warnings.json`. The existing Actions workflow restores/saves that small public-data cache using `actions/cache@v4`, so later failures can retain the last-known warning across builds. It contains no subscription key. Cache eviction/missing cache is supported and results in unknown status where no successful response is available.
+The Workers refresh every 15 minutes. The browser requests the snapshot every 15 visible minutes and ages statuses every minute. Historical readings expire using their own observation times.
 
-Actions is scheduled every 15 minutes; the browser refreshes static files every 15 visible minutes and ages statuses every minute. Source cadence, build/deploy time and scheduling delays add latency. [GitHub schedules may be delayed/dropped or disabled after public-repository inactivity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows). [NRW provides no guaranteed API service level](https://api-portal.naturalresources.wales/). The site is a periodically refreshed information display, not an emergency-notification service; the official source link remains visible.
-
-## One-time setup for the owner
+## NRW key setup and rotation
 
 1. Sign up at the [NRW API portal](https://api-portal.naturalresources.wales/) and subscribe to **Open Data - Live Flood Warnings & Alerts API Data**. Use a subscription key authorised for the v3 product.
-2. In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**. Name it **`NRW_API_KEY`** and enter the key privately. [Repository Actions secrets](https://github.com/smcqueen2/stepping-stones/settings/secrets/actions).
-3. Run **Actions → Build and Deploy Pages → Run workflow**. The key is passed only to the generation step as an environment secret, never as a Vite/frontend variable or URL query parameter.
-4. After deployment, inspect `/stepping-stones/data/monitoring.json`: `floodWarnings.status` should be `available`, with a recent `checkedAt` and either relevant warnings or a legitimately empty array. Inspect Readings and its source notes too.
-5. If status remains unavailable, check the controlled `reason`: `not-configured`, `authentication`, `request-failed`, `stale-response` or `invalid-response`. Verify product subscription/approval and retry. `invalid-response` needs a schema/timestamp check against the authenticated v3 output; it does not indicate a clean feed. Do not paste the key or provider request headers into chat/logs.
+2. In Cloudflare, open **Workers & Pages → stepping-stones-monitoring → Settings → Variables and Secrets**. Save or replace the encrypted secret named **`NRW_API_KEY`** and deploy the change.
+3. After the next scheduled refresh, check `monitoring.floodWarnings` in the [public snapshot](https://stepping-stones-data.mcqueen-4.workers.dev/data/snapshot.json). Confirm `status` is `available` and `checkedAt` is newer than the secret deployment.
+4. If the status is unavailable, use the reported reason to guide the check. `authentication` points to the key or subscription. `invalid-response` calls for checking the authenticated v3 response format. Keep the key and raw request headers private.
 
-For local development, set `NRW_API_KEY` privately in the launching shell before `npm run generate:data`; do not put it in `.env` files committed to Git or use a `VITE_` prefix. Local readings work without this key through the existing NRW gauge transport; warning status remains unavailable until configured.
+The Pages workflow uses the public snapshot URL. A local frontend preview uses the hosted snapshot through Vite. When running a separate local monitoring Worker, use its ignored `.dev.vars` file for the key.
 
 ## Validation limits
 

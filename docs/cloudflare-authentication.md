@@ -27,7 +27,7 @@ The pipeline passes these to the provisioning helper and Wrangler. It never retr
 
 ## Runtime and optional NRW credentials
 
-The running Workers use their shared `SNAPSHOTS` KV binding, not the deployment token. `NRW_API_KEY` is a separate runtime secret on **stepping-stones-monitoring** for official warnings. CI checks existing secret names before moving the model deployment; it never reads secret values. On 11 November, the owner configured an encrypted production secret there and a separate repository Actions secret; authenticated generation succeeded through both routes. A Cloudflare deployment token does not provide NRW access. Failed, missing or stale warning responses still produce explicitly unverified status. Reporting collection remains on hold.
+The running Workers access KV through their shared `SNAPSHOTS` binding. **stepping-stones-monitoring** authenticates to NRW with its encrypted runtime secret `NRW_API_KEY`. CI checks binding names during deployment. GitHub Pages builds require only the public snapshot endpoint. See [NRW key setup and rotation](nrw-monitoring.md#nrw-key-setup-and-rotation).
 
 See [the deployment, verification and rollback guide](cloudflare-worker.md). Keep **Workers Free** selected. This pipeline never upgrades subscriptions; it does not automatically confirm the account's billing plan.
 

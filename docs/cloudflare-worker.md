@@ -10,7 +10,7 @@ Prepared 8 November 2026; proof-of-concept setup selected 9 November; two-job de
 
 The configured expression is `*/15 * * * *`. This is 96 scheduled attempts per job per day (192 total), not a promise that data is always exactly fifteen minutes old. Source reporting, Cron execution and cache propagation add delay. All existing source timestamps and expiry rules remain in effect.
 
-**Production cutover authorised 11 November 2026:** the GitHub Pages frontend uses `https://stepping-stones-data.mcqueen-4.workers.dev/data/snapshot.json`. `DATA_ENDPOINT` selects this public endpoint at build time, and `DATA_REFRESH_PROVIDER=cloudflare` skips scheduled Pages rebuilds after the published frontend has been verified. Push/manual Pages deployments remain available. Community-observation storage/submission remains on hold.
+The GitHub Pages frontend uses `https://stepping-stones-data.mcqueen-4.workers.dev/data/snapshot.json` by default. Cloudflare refreshes the data on its own schedule. GitHub Pages builds run on pushes to `main` and on demand.
 
 ## GitHub Actions setup
 
@@ -24,7 +24,7 @@ The public namespace ID is passed to ignored adjacent `wrangler.ci.json` and `wr
 
 After first setup, record its namespace ID as `CLOUDFLARE_KV_NAMESPACE_ID` to pin subsequent deployments to that storage. This also stops a later run from silently creating empty replacement storage if the original namespace is deleted or becomes inaccessible.
 
-**Code deployment and data refresh are separate:** GitHub Actions publishes website/Worker code changes; the deployed Workers refresh environmental data every fifteen minutes. The website remains hosted on GitHub Pages and reads the combined Cloudflare snapshot. Runtime `NRW_API_KEY` remains a separate Cloudflare secret and reporting collection stays on hold.
+GitHub Actions publishes website and Worker code changes. The deployed Workers refresh environmental data every fifteen minutes. GitHub Pages builds use the public endpoint, and `NRW_API_KEY` is a runtime secret on the monitoring Worker.
 
 ### Inspect without redeploying
 
@@ -34,9 +34,9 @@ Run **Inspect Data Worker** manually on main to check the public route/schedule 
 
 The combined job still used 13 ms CPU at 14:30 UTC, so the model and monitoring builders now run in separate Workers with the same quarter-hour schedule. The monitoring Worker has no workers.dev or preview HTTP route. Both use the existing classic KV namespace; no R2 or extra paid product is introduced. Two Cron Triggers fit the published Free allowance of five per account, subject to other account usage. Shared KV free quotas still apply.
 
-The public endpoint keeps its root response structure and URL. Optional `forecast.summary` presentation metadata is omitted by the Worker; all hourly predictions remain intact, and the current UI does not read that summary. Static GitHub generation retains the full original payload. A model failure leaves that record's clocks unchanged while new monitoring/warnings can publish; monitoring failure keeps its prior warning cache while the model updates. Missing/corrupt/unreadable storage is never interpreted as no warning. The monolithic legacy record remains a conservative migration fallback until a valid separate monitoring record exists. After that, the model job reads the smaller monitoring record to verify migration and omits the duplicate legacy monitoring payload from its next model write.
+The public endpoint returns the hourly predictions without the unused `forecast.summary` presentation metadata. A model failure leaves that record's clocks unchanged while new monitoring and warnings can publish. A monitoring failure keeps its prior warning cache while the model updates. Missing, corrupt or unreadable storage leaves warning status unverified. The legacy combined record remains readable while the separate monitoring record is established.
 
-`NRW_API_KEY` belongs on **stepping-stones-monitoring**. CI refuses to replace a model Worker that already has this secret unless the destination Worker also has it. It checks names only; secret values cannot be copied through the API. On 11 November, the owner configured the encrypted secret on monitoring and its 16:30 UTC refresh successfully retrieved official warnings. The separate GitHub Actions secret was also verified through a successful Pages generation.
+`NRW_API_KEY` belongs on **stepping-stones-monitoring**. CI checks the secret's name when replacing a deployment that has it on the old model Worker. Rotate the key on the monitoring Worker and [verify the next refresh](nrw-monitoring.md#nrw-key-setup-and-rotation).
 
 ## Files and commands
 
@@ -69,12 +69,12 @@ Invoke-RestMethod 'http://127.0.0.1:8787/data/snapshot.json'
 
 The snapshot returns **503 before the first successful refresh**, then JSON. The scheduled-test route belongs to Wrangler's local development server; the deployed Worker's public handler returns 404 for it. There is no public refresh/write/admin endpoint.
 
-For a local frontend preview, copy the examples to ignored local files:
+Vite proxies the hosted snapshot by default. To test against the local Workers, copy the examples to ignored local files:
 
-- `workers/data-refresh/.dev.vars.example` → `.dev.vars` in that folder, to allow the localhost frontend origin and optionally set a private NRW key.
+- `workers/data-refresh/.dev.vars.example` → `.dev.vars` in that folder, with the optional private NRW key for the local monitoring Worker.
 - Root `.env.example` → `.env.local`, enabling `VITE_DATA_ENDPOINT=http://127.0.0.1:8787/data/snapshot.json`.
 
-Restart the local Vite/Worker processes after changing their environment files. Leave the endpoint unset for the existing static data route. Never use a `VITE_` variable for a subscription key or Cloudflare token.
+Restart the local Vite and Worker processes after changing their environment files. Keep subscription keys and Cloudflare tokens out of `VITE_` variables.
 
 ## Alternative: account setup and manual deployment from this PC
 
@@ -99,7 +99,7 @@ These commands create account resources or deploy software; they have **not** be
    npx wrangler secret put NRW_API_KEY --config wrangler.monitoring.json
    ```
 
-   The existing GitHub Actions secret is separate; it is not automatically copied to Cloudflare. No NRW key was available during preparation. Gauges/model/tide timings work without it; official warning status stays explicitly unavailable until a valid key is configured and the authenticated response is smoke-tested.
+   Gauges, model and tide timings work independently of the subscription. Official warning status is unavailable until the Worker retrieves a valid authenticated response.
 6. Verify recent `refreshedAt`, source observation times, all expected stations, 24 forecast hours and warning availability/state. A successful HTTP response alone does not mean every source is fresh.
 
 The manual `worker:deploy` command still requires a real namespace in `wrangler.json`. The existing Wrangler-only CI fallback takes the account/namespace IDs from GitHub variables; a selected CDK-style replacement would provision/link those resources from code. Both use the same source Worker and Cron; choose the appropriate command for the configuration you have set up.
@@ -108,18 +108,7 @@ The default allowed browser origin is `https://smcqueen2.github.io`. Origins con
 
 ## Website connection and rollback
 
-The owner explicitly approved production cutover on 11 November after authenticated warning checks. The production endpoint is `https://stepping-stones-data.mcqueen-4.workers.dev/data/snapshot.json`; these settings are public repository variables, not secrets. Local builds without `VITE_DATA_ENDPOINT` continue to use local static data. Set that variable to the production endpoint when a local preview should use the same live feed.
-
-In GitHub repository **Settings → Secrets and variables → Actions → Variables**, set:
-
-| Repository variable | Value |
-| --- | --- |
-| `DATA_ENDPOINT` | Full HTTPS Worker `/data/snapshot.json` URL; this is public. |
-| `DATA_REFRESH_PROVIDER` | Set to `cloudflare` **only after the frontend has been checked against the working endpoint**. |
-
-First set `DATA_ENDPOINT` and run **Build and Deploy Pages** manually. The build passes it to Vite as `VITE_DATA_ENDPOINT`. Build-time validation rejects malformed, credential-bearing, query/fragment-bearing or non-HTTPS remote endpoints before bundling. Confirm the published site's readings and warning states use the new service, including a future forecast selection and failed/stale status.
-
-Then set `DATA_REFRESH_PROVIDER=cloudflare`. Scheduled Pages builds will be skipped while both variables are set; push/manual Pages deployment still works. Until those variables are configured, today's behaviour is retained. Occasional push/manual builds still generate static files for the deployment; these are not a silent browser fallback when a Worker endpoint is selected.
+The production endpoint is `https://stepping-stones-data.mcqueen-4.workers.dev/data/snapshot.json`. Override it by setting the public `DATA_ENDPOINT` repository variable and running **Build and Deploy Pages**. The workflow passes it to Vite as `VITE_DATA_ENDPOINT`. Build-time validation rejects malformed or credential-bearing URLs. Verify the published readings, warning status and future forecasts after changing the endpoint.
 
 ### Authenticated checks before cutover, 11 November 2026
 
@@ -129,7 +118,7 @@ The hosted endpoint returned HTTP 200 with the correct Pages-origin CORS header.
 
 If the Worker fails, the browser retains its last data, marks the update unverified and ages it using the existing rules. It does **not** quietly replace a newer warning with older Pages data.
 
-To roll back: clear both repository variables and run the Pages workflow to rebuild with fresh static data. To stop the Cloudflare schedule too, change `triggers.crons` to `[]` and deploy that change deliberately; merely removing the property does not remove an already configured Cron.
+To roll back an endpoint change, restore the previous `DATA_ENDPOINT` and run the Pages workflow again. Clearing the variable selects the default Cloudflare endpoint. To stop the Cloudflare schedule, set `triggers.crons` to `[]` and deploy that change deliberately.
 
 ## Data integrity and operation
 
@@ -220,7 +209,7 @@ HTTP 200 and the existing frontend loader verified every section, 24 future hour
 - Worker address: `https://stepping-stones-data.mcqueen-4.workers.dev/data/snapshot.json`. Automatic deployment of `50b9787557a283f99e724915bcf7e0eb43c42f2e` passed [run 42715321318](https://github.com/smcqueen2/stepping-stones/actions/runs/42715321318), with 183 tests and independent API checks of enabled public routing and the quarter-hour schedule. Worker version: `55cb320c-c511-424d-8c0f-0f69a9185763`. The schedule API returns `result.schedules`; regression coverage rejects missing/malformed/conflicting schedules.
 - Hosted HTTP smoke checks passed: expected pre-first-refresh 503 JSON, correct Pages-origin CORS, POST 405, public scheduled-test path 404, OPTIONS 204 and unrelated-origin 403. The real 23:00 Cron saved a snapshot at `2026-11-09T23:00:06.076Z`; the public endpoint then returned HTTP 200.
 - The existing frontend `loadData` adapter loaded all four sections directly from the hosted endpoint. Both local gauges were available: Keepers Lodge `4099/64` at 22:30 UTC and Penybont `4115/112` at 22:45 UTC. Original model sources `4083/110` and coastal `72839/10254` were retained. The model preserved its older 21:45 UTC coastal observation and calculated 75-minute source age, rather than treating refresh time as observation time. All 24 future forecast hours were present. Official warnings were explicitly `unavailable/not-configured`, not an all-clear. Raw public-data proof is outside Git in the parent `worker-cicd-review/hosted-snapshot.json`.
-- `DATA_ENDPOINT` and `DATA_REFRESH_PROVIDER` are unset. Pages stays on its existing generated data/schedule. No R2 request, subscription change or NRW key is included.
+- At this pre-cutover checkpoint, Pages still generated its own scheduled data, and the Worker was being tested independently.
 - Runtime observation run `42716583062` captured the 23:00 Cron: `outcome=ok`, zero exceptions, both pipelines fulfilled, 12 ms CPU and 1,351 ms wall time. This one cold execution is slightly above the documented 10 ms Free CPU allowance; it is **not** evidence of comfortable sustained Free-tier headroom. Keep the service as a proof of concept and monitor/optimise before website cutover. No paid upgrade was made. Owner reports an upgrade offer to $5/month, consistent with a current Free plan; this is owner-observed, not an independent billing-API check.
 - Temporary verbose observation logs were removed after extracting the non-identifying metrics above. Future diagnostic output is filtered before reaching GitHub logs. The raw public-data snapshot and metrics-only summary remain outside Git in `../worker-cicd-review/`.
 

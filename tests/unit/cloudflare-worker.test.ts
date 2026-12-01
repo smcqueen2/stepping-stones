@@ -1,6 +1,6 @@
 import { refreshModelSnapshot, refreshMonitoringSnapshot, serveSnapshot, snapshotKey, monitoringKey } from '../../workers/data-refresh/src/service.mjs';
 import { monitoringFixture, warningFixture } from '../fixtures/monitoring';
-import config from '../../public/data/config.json';
+import config from '../../workers/data-refresh/model-config.json';
 
 const now = new Date('2026-11-08T08:00:00Z');
 const earlier = '2026-11-08T07:30:00Z';

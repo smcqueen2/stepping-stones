@@ -11,9 +11,9 @@ import { installSceneTiles } from './lib/scene-tiles';
 import { installLevelHistory } from './lib/level-history';
 
 const disposeTiles = installSceneTiles();
-const snapshotEndpoint = dataEndpoint(import.meta.env.VITE_DATA_ENDPOINT);
+const snapshotEndpoint = import.meta.env.DEV ? '/data/snapshot.json' : dataEndpoint(import.meta.env.VITE_DATA_ENDPOINT);
 const historyEndpoint = import.meta.env.DEV ? '/data/levels.json'
-  : snapshotEndpoint && new URL('/data/levels.json', snapshotEndpoint).href;
+  : new URL('/data/levels.json', snapshotEndpoint).href;
 const disposeLevelHistory = installLevelHistory(historyEndpoint);
 
 const forecastClock = new Intl.DateTimeFormat('en-GB', {
@@ -87,9 +87,8 @@ async function refreshData(): Promise<void> {
   lastAttempt = Date.now();
   dataRequest = new AbortController();
   requestTimeout = window.setTimeout(() => dataRequest?.abort(), 10_000);
-  const base = import.meta.env.BASE_URL + 'data/';
   try {
-    const results = await loadData({ base, endpoint: import.meta.env.VITE_DATA_ENDPOINT, signal: dataRequest.signal });
+    const results = await loadData({ endpoint: snapshotEndpoint, signal: dataRequest.signal });
     if (disposed) return;
     const { live, forecast, config, monitoring } = results;
     if (live.status === 'fulfilled' && live.value?.freshness && live.value?.current && Array.isArray(live.value?.sourceStations)) data.live = live.value;
