@@ -52,11 +52,18 @@ function levelRanges(readings: Reading[], from: number, to: number, bucketHours:
   }
   const scale = levelScale(low, high, gauge === 'river' ? .1 : 2, gauge === 'river' ? riverReference : undefined);
   // Bars show observed extrema in each bucket. Leave missing buckets empty.
-  const paths = [...buckets].map(([index, range]) => {
-    const x = (4 + (index + .5) * bucket / (to - from) * 192).toFixed(2);
-    return `M${x},${scale.y(range.low).toFixed(2)}L${x},${scale.y(range.high).toFixed(2)}`;
+  const points = [...buckets].map(([index, range]) => ({
+    at: from + index * bucket,
+    x: 4 + (index + .5) * bucket / (to - from) * 192,
+    value: range.low,
+    y: scale.y(range.low),
+    interval: { end: from + (index + 1) * bucket, high: range.high, highY: scale.y(range.high) },
+  }));
+  const paths = points.map(({ x, y, interval }) => {
+    const position = x.toFixed(2);
+    return `M${position},${y.toFixed(2)}L${position},${interval.highY.toFixed(2)}`;
   });
-  return { paths, low, high, reference: scale.reference };
+  return { paths, points, low, high, reference: scale.reference };
 }
 
 export function historicalChart(payload: HistoryPayload | null, range: Range, gauge: Gauge, now = Date.now()) {
@@ -79,7 +86,7 @@ export function historicalChart(payload: HistoryPayload | null, range: Range, ga
   const last = readings[readings.length - 1];
   const lastSeen = `${date.format(last.at)}, ${clock.format(last.at)}`;
   const gapDescription = bucketHours ? 'Empty intervals are left blank.' : 'Gaps over 45 minutes are left open.';
-  return { chart, from, to, format,
+  return { chart, from, to, format, gauge,
     label: `${label} at ${station.title}. ${format(from)} to ${format(to)} UK time. ${observations}, ${extrema}. Last reading ${lastSeen}. ${gapDescription}`,
     caption: `${station.title} · ${observations} · ${extrema}. Last reading ${lastSeen}.` };
 }

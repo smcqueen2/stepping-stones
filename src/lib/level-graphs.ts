@@ -1,13 +1,20 @@
 import type { LivePayload, LocalGauge } from './types';
 import { localGaugeStatus } from './local-monitoring';
+import { bindChartInspector } from './chart-inspector';
 import riverReference from '../data/river-reference.json';
 
 const ns = 'http://www.w3.org/2000/svg';
 const minute = 60000;
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+const readingClock = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
+});
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
 type ReferenceLevels = { low: number; high: number };
+type Gauge = 'river' | 'tide';
+type PlotReading = { at: number; x: number; value: number; y: number; interval?: { end: number; high: number; highY: number } };
+type LevelChart = { paths: string[]; points: PlotReading[]; reference: ReturnType<typeof levelScale>['reference'] };
 
 export function levelScale(low: number, high: number, minimumRange: number, reference?: ReferenceLevels) {
   const range = reference && finite(reference.low) && finite(reference.high) && reference.high > reference.low ? reference : undefined;
@@ -37,6 +44,7 @@ export function levelLine(points: unknown, from: number, to: number, minimumRang
   const high = Math.max(...readings.map(point => point.value));
   const scale = levelScale(low, high, minimumRange, reference);
   const paths: string[] = [];
+  const plotted: PlotReading[] = [];
   let path = '';
   let length = 0;
   for (let i = 0; i < readings.length; i++) {
@@ -45,14 +53,15 @@ export function levelLine(points: unknown, from: number, to: number, minimumRang
       if (length > 1) paths.push(path);
       path = ''; length = 0;
     }
-    const x = (4 + (point.at - from) / (to - from) * 192).toFixed(2);
-    const y = scale.y(point.value).toFixed(2);
-    path += `${length ? 'L' : 'M'}${x},${y}`;
+    const x = 4 + (point.at - from) / (to - from) * 192;
+    const y = scale.y(point.value);
+    path += `${length ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`;
+    plotted.push({ at: point.at, value: point.value, x, y });
     length++;
   }
   if (length > 1) paths.push(path);
   if (!paths.length) return undefined;
-  return { paths, low, high, latest: readings[readings.length - 1], count: readings.length,
+  return { paths, points: plotted, low, high, latest: readings[readings.length - 1], count: readings.length,
     reference: scale.reference };
 }
 
@@ -60,8 +69,6 @@ export function renderLevelGraphs(live: LivePayload | undefined, fresh: boolean,
   for (const role of ['river', 'tide'] as const) {
     const host = document.getElementById(`${role}-level-graph`);
     if (!host) continue;
-    host.replaceChildren();
-    delete host.dataset.reference;
     const local = role === 'river' && localRiver !== undefined;
     const status = local ? localGaugeStatus(localRiver ?? undefined, 'ewenny', now, staleAfter) : { available: fresh, stale };
     const history = local ? localRiver?.history : live?.recentLevels;
@@ -76,10 +83,11 @@ export function renderLevelGraphs(live: LivePayload | undefined, fresh: boolean,
       ? levelLine(points, from, to, role === 'river' ? .1 : 2, reference) : undefined;
     if (!chart || now - chart.latest.at > staleAfter * minute || chart.latest.at > now + 10 * minute) {
       host.dataset.available = 'false';
+      delete host.dataset.reference;
       const message = document.createElement('p');
       message.className = 'level-graph-empty';
       message.textContent = status.stale ? 'History out of date' : loading ? 'Loading recent levels…' : 'History unavailable';
-      host.append(message);
+      host.replaceChildren(message);
       continue;
     }
     const source = live?.sourceStations.find(station => station?.role === role);
@@ -87,16 +95,80 @@ export function renderLevelGraphs(live: LivePayload | undefined, fresh: boolean,
     const unit = role === 'river' ? 'metres at the gauge' : 'metres above Ordnance Datum';
     const label = `${role === 'river' ? 'River' : 'Regional tide'} level at ${name}, ${clock.format(from)} to ${clock.format(to)} local time. Observed range ${chart.low.toFixed(3)} to ${chart.high.toFixed(3)} ${unit}. Last reading ${clock.format(chart.latest.at)}. Gaps over 45 minutes are left open. Each graph has its own scale.`;
     const caption = role === 'river' ? 'Past 12h · observed' : `${name.replace(/\s+tide gauge$/i, '')} · regional`;
-    renderLevelChart(host, chart, { from, to, label, caption, format: at => clock.format(at) });
+    renderLevelChart(host, chart, { from, to, label, caption, format: at => clock.format(at), gauge: role });
   }
 }
 
-export function renderLevelChart(host: HTMLElement, chart: { paths: string[]; reference: ReturnType<typeof levelScale>['reference'] },
-  { from, to, label, caption, format }: { from: number; to: number; label: string; caption: string; format: (at: number) => string }) {
+function readingLine(svg: SVGSVGElement, className: string) {
+  const line = document.createElementNS(ns, 'line');
+  line.classList.add(className);
+  line.setAttribute('vector-effect', 'non-scaling-stroke');
+  line.setAttribute('aria-hidden', 'true');
+  svg.append(line);
+  return line;
+}
+
+function levelReadings(inspector: HTMLElement, svg: SVGSVGElement, points: PlotReading[], gauge: Gauge,
+  height: number, initial: number) {
+  const readout = document.createElement('p');
+  readout.className = 'level-graph-readings';
+  const start = document.createElement('time');
+  const end = points[0].interval ? document.createElement('time') : undefined;
+  const value = document.createElement('strong');
+  readout.append(start);
+  if (end) readout.append(end);
+  readout.append(value);
+
+  const crosshair = readingLine(svg, 'level-graph-reading-marker');
+  crosshair.setAttribute('y1', '0');
+  crosshair.setAttribute('y2', String(height));
+  const dot = readingLine(svg, 'level-graph-reading-point');
+  const highDot = end ? readingLine(svg, 'level-graph-reading-point') : undefined;
+  const unit = gauge === 'river' ? 'm' : 'mAOD';
+  const spokenUnit = gauge === 'river' ? 'metres at the gauge' : 'metres above Ordnance Datum';
+
+  function moveDot(marker: SVGLineElement, x: number, y: number) {
+    marker.setAttribute('x1', String(x));
+    marker.setAttribute('x2', String(x + .001));
+    marker.setAttribute('y1', String(y));
+    marker.setAttribute('y2', String(y));
+  }
+
+  function read(index: number) {
+    const { at, x, value: reading, y, interval } = points[index];
+    crosshair.setAttribute('x1', String(x));
+    crosshair.setAttribute('x2', String(x));
+    moveDot(dot, x, y);
+    inspector.dataset.pointAt = String(at);
+    start.dateTime = new Date(at).toISOString();
+    start.textContent = readingClock.format(at);
+    const low = reading.toFixed(3);
+    if (interval && end && highDot) {
+      start.textContent = `From ${start.textContent}`;
+      end.dateTime = new Date(interval.end).toISOString();
+      end.textContent = `To ${readingClock.format(interval.end)}`;
+      moveDot(highDot, x, interval.highY);
+      const high = interval.high.toFixed(3);
+      value.textContent = `Low ${low} · High ${high} ${unit}`;
+      return `${start.textContent} ${end.textContent}, UK time. Observed low ${low} and high ${high} ${spokenUnit}.`;
+    }
+    value.textContent = `${low} ${unit}`;
+    return `${start.textContent}, UK time. ${low} ${spokenUnit}.`;
+  }
+
+  bindChartInspector(inspector, { count: points.length, width: 200, position: index => points[index].x, initial, read });
+  return readout;
+}
+
+export function renderLevelChart(host: HTMLElement, chart: LevelChart,
+  { from, to, label, caption, format, gauge }: {
+    from: number; to: number; label: string; caption: string; format: (at: number) => string; gauge: Gauge;
+  }) {
   host.dataset.available = 'true';
   host.dataset.reference = chart.reference ? 'all-year' : 'none';
+  const height = chart.reference ? 76 : 56;
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', chart.reference ? '0 0 200 76' : '0 0 200 56');
+  svg.setAttribute('viewBox', `0 0 200 ${height}`);
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('role', 'img');
   const context = chart.reference ? ` NRW year-round typical low ${chart.reference.low.toFixed(3)} and high ${chart.reference.high.toFixed(3)} metres, checked ${riverReference.checkedOn}. These are not monthly averages or crossing-safety thresholds.` : '';
@@ -120,7 +192,10 @@ export function renderLevelChart(host: HTMLElement, chart: { paths: string[]; re
   }
   const plot = document.createElement('div');
   plot.className = 'level-graph-plot';
-  plot.append(svg);
+  const inspector = document.createElement('div');
+  inspector.className = 'level-graph-inspector';
+  inspector.setAttribute('aria-label', gauge === 'river' ? 'River reading time' : 'Regional tide reading time');
+  plot.append(svg, inspector);
   if (chart.reference) {
     // Keep labels aligned with the SVG when the expanded tile increases plot height.
     const highTop = Math.min(48, Math.max(0, chart.reference.highY - 14));
@@ -153,5 +228,13 @@ export function renderLevelChart(host: HTMLElement, chart: { paths: string[]; re
     sourceLink.title = `Reference levels checked ${riverReference.checkedOn}; not monthly averages or safe-crossing levels.`;
     sourceCaption.append(document.createElement('br'), sourceLink);
   }
-  host.replaceChildren(plot, times, sourceCaption);
+  const previous = host.querySelector<HTMLElement>('.level-graph-inspector');
+  const retainedFocus = document.activeElement === previous;
+  // A chart left on the latest observation follows new readings.
+  const selectedAt = previous?.getAttribute('aria-valuenow') === previous?.getAttribute('aria-valuemax')
+    ? undefined : previous?.dataset.pointAt;
+  const index = chart.points.findIndex(point => String(point.at) === selectedAt);
+  const readout = levelReadings(inspector, svg, chart.points, gauge, height, index < 0 ? chart.points.length - 1 : index);
+  host.replaceChildren(plot, times, readout, sourceCaption);
+  if (retainedFocus) inspector.focus({ preventScroll: true });
 }

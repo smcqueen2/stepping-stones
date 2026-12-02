@@ -1,5 +1,6 @@
 import type { ConfigPayload, ForecastHour, SourceStation, StateLabel } from './types';
 import { applyWarningAdvice, type floodWarningSummary } from './flood-warnings';
+import { bindChartInspector } from './chart-inspector';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const hourMs = 60 * 60_000;
@@ -140,13 +141,7 @@ function forecastReadings(svg: SVGSVGElement, inspector: HTMLElement, points: Po
     class: `forecast-reading-point forecast-series-${key}`, 'vector-effect': 'non-scaling-stroke',
   }));
   svg.append(marker, ...dots);
-  inspector.setAttribute('aria-valuemin', '1');
-  inspector.setAttribute('aria-valuemax', String(points.length));
-  let selected = -1;
-
-  function select(index: number) {
-    if (selected === index) return;
-    selected = index;
+  function read(index: number) {
     const point = points[index];
     const position = x(point.at);
     marker.setAttribute('x1', String(position));
@@ -170,31 +165,12 @@ function forecastReadings(svg: SVGSVGElement, inspector: HTMLElement, points: Po
     advice.className = `forecast-reading-advice state-${tone}`;
     advice.textContent = guidance;
     inspector.dataset.pointAt = String(point.at);
-    inspector.setAttribute('aria-valuenow', String(index + 1));
-    inspector.setAttribute('aria-valuetext', `${point.at === now ? 'Now' : spokenClock.format(point.at)}. ${result.textContent}. ${advice.textContent}.`);
+    return `${point.at === now ? 'Now' : spokenClock.format(point.at)}. ${result.textContent}. ${advice.textContent}.`;
   }
-  function selectAtPointer(event: PointerEvent) {
-    const bounds = inspector.getBoundingClientRect();
-    if (!bounds.width) return;
-    const target = (event.clientX - bounds.left) / bounds.width * 100;
-    select(points.reduce((nearest, point, i) =>
-      Math.abs(x(point.at) - target) < Math.abs(x(points[nearest].at) - target) ? i : nearest, 0));
-  }
-  inspector.addEventListener('pointermove', selectAtPointer);
-  inspector.addEventListener('pointerdown', selectAtPointer);
-  inspector.addEventListener('keydown', event => {
-    let next: number;
-    switch (event.key) {
-      case 'ArrowLeft': case 'ArrowDown': next = selected - 1; break;
-      case 'ArrowRight': case 'ArrowUp': next = selected + 1; break;
-      case 'Home': next = 0; break;
-      case 'End': next = points.length - 1; break;
-      default: return;
-    }
-    event.preventDefault();
-    select(Math.max(0, Math.min(next, points.length - 1)));
+  bindChartInspector(inspector, {
+    count: points.length, width: 100, position: index => x(points[index].at),
+    initial: Math.max(0, points.findIndex(point => String(point.at) === previous)), read,
   });
-  select(Math.max(0, points.findIndex(point => String(point.at) === previous)));
   readings.append(time, result, advice);
   return readings;
 }
@@ -266,10 +242,7 @@ export function renderForecastChart(host: HTMLElement, now: number, window: Fore
   plot.className = 'forecast-plot';
   const inspector = document.createElement('div');
   inspector.className = 'forecast-inspector';
-  inspector.tabIndex = 0;
-  inspector.setAttribute('role', 'slider');
   inspector.setAttribute('aria-label', 'Forecast time');
-  inspector.setAttribute('aria-description', 'Use the arrow keys to review the readings for each forecast point.');
   plot.append(svg, inspector);
   const previous = host.querySelector<HTMLElement>('.forecast-inspector');
   const retainedFocus = document.activeElement === previous;

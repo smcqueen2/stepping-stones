@@ -174,7 +174,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .level-graph-reference-high { stroke: var(--reference-high); }
 .level-graph-reference-label { position: absolute; left: 2px; padding-inline: 2px; border-radius: 2px; color: var(--muted); background: var(--card); font-size: 10px; line-height: 12px; pointer-events: none; white-space: nowrap; }
 .level-graph path { fill: none; stroke: var(--river-line); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-.tide-timing .level-graph path { stroke: var(--tide-line); }
+.tide-timing .level-graph :is(path, .level-graph-reading-point) { stroke: var(--tide-line); }
+.level-graph-readings { display: grid; margin: 6px 0 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+.level-graph-reading-marker { stroke: var(--ink); stroke-width: 1; opacity: .4; pointer-events: none; }
+.level-graph-reading-point { stroke: var(--river-line); stroke-width: 7; stroke-linecap: round; pointer-events: none; }
 .level-graph-times { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
 .level-graph-source { font-size: 9px; color: var(--muted); line-height: 1.4; margin: 4px 0 0; overflow-wrap: anywhere; }
 .level-graph-empty { display: flex; align-items: center; min-height: 83px; font-size: 11px; color: var(--muted); margin: 0; }
@@ -221,8 +224,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .forecast-band-label { position: absolute; inset-inline-start: 0; transform: translateY(-50%); font-size: 11px; font-weight: 600; line-height: 1.2; }
 .forecast-plot { position: relative; min-width: 0; }
 .forecast-chart svg { display: block; width: 100%; overflow: visible; border-bottom: 1px solid var(--card-border); }
-.forecast-inspector { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-y pinch-zoom; }
-.forecast-inspector:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
+.chart-inspector { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-y pinch-zoom; }
+.chart-inspector:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 .forecast-risk-plot { height: clamp(125px, 24vh, 190px); }
 .forecast-band { fill: currentColor; opacity: .065; }
 .forecast-guide { stroke: currentColor; stroke-width: 1.6; stroke-dasharray: .1 5; stroke-linecap: round; }

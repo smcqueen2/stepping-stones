@@ -125,7 +125,42 @@ describe('level graph rendering', () => {
     expect(tide.getAttribute('aria-label')).toContain('metres above Ordnance Datum');
     expect(tide.getAttribute('aria-label')).toContain('Last reading 11:45');
     expect(document.querySelector('#tide-level-graph .level-graph-source')!.textContent).toContain('Newport · regional');
-    expect([...document.querySelectorAll('#river-level-graph time')].map(node => node.textContent)).toEqual(['00:00', '12:00']);
+    expect([...document.querySelectorAll('#river-level-graph .level-graph-times time')].map(node => node.textContent)).toEqual(['00:00', '12:00']);
+  });
+  it('snaps to observed values on hover or press and keeps the gauge units separate', () => {
+    renderLevelGraphs(live(), true, false, now);
+    for (const [gauge, value, unit] of [['river', '0.400', 'm'], ['tide', '-3.000', 'mAOD']]) {
+      const host = document.getElementById(`${gauge}-level-graph`)!;
+      const inspector = host.querySelector<HTMLElement>('.level-graph-inspector')!;
+      const readout = host.querySelector('.level-graph-readings')!;
+      expect(inspector.getAttribute('aria-valuenow')).toBe('2');
+      vi.spyOn(inspector, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 0, 400, 80));
+      inspector.dispatchEvent(new MouseEvent(gauge === 'river' ? 'pointermove' : 'pointerdown', { clientX: 396 }));
+      expect(inspector.getAttribute('aria-valuenow')).toBe('1');
+      expect(readout.querySelector('time')!.dateTime).toBe(iso(-30));
+      expect(readout.querySelector('strong')!.textContent).toBe(`${value} ${unit}`);
+      expect(inspector.getAttribute('aria-valuetext')).toContain(`${value} metres`);
+      expect(host.querySelector('.level-graph-reading-point')!.getAttribute('x1')).toBe('188');
+    }
+  });
+  it('retains a keyboard selection across refreshes and follows new readings when at the end', () => {
+    const data = live();
+    const inspector = () => document.querySelector<HTMLElement>('#river-level-graph .level-graph-inspector')!;
+    const press = (key: string) => inspector().dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+    renderLevelGraphs(data, true, false, now);
+    inspector().focus();
+    press('ArrowLeft');
+    data.recentLevels!.river.push(point(0, .44));
+    renderLevelGraphs(data, true, false, now);
+    expect(document.activeElement).toBe(inspector());
+    expect(inspector().dataset.pointAt).toBe(String(Date.parse(iso(-30))));
+    press('End');
+    expect(inspector().getAttribute('aria-valuetext')).toContain('0.440 metres');
+    data.recentLevels!.from = iso(-705);
+    data.recentLevels!.to = iso(15);
+    data.recentLevels!.river.push(point(15, .45));
+    renderLevelGraphs(data, true, false, now + 15 * 60000);
+    expect(inspector().getAttribute('aria-valuetext')).toContain('0.450 metres');
   });
   it('clears old paths on stale/missing history and keeps other valid series independent', () => {
     const data = live(); renderLevelGraphs(data, true, false, now);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { historicalChart, installLevelHistory } from '../../src/lib/level-history';
+import { renderLevelChart } from '../../src/lib/level-graphs';
 import { serveLevelHistory } from '../../workers/data-refresh/src/level-history.mjs';
 
 const now = Date.parse('2026-11-22T12:00:00Z');
@@ -32,6 +33,15 @@ it.each([['1m', 720, 6], ['1y', 8760, 24]] as const)(
     expect(result.caption).toContain(`Newport · regional tide gauge · ${bucket}-hour highs and lows`);
     expect(result.caption).toContain('-4.00 to 5.00 mAOD');
     expect(result.label).toContain('Empty intervals are left blank');
+    const host = document.createElement('div');
+    renderLevelChart(host, result.chart, result);
+    const inspector = host.querySelector('.level-graph-inspector')!;
+    inspector.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    const readout = host.querySelector('.level-graph-readings')!;
+    expect([...readout.querySelectorAll('time')].map(time => time.dateTime)).toEqual([iso(-hours), iso(-hours + bucket)]);
+    expect(readout.querySelector('strong')!.textContent).toBe('Low -4.000 · High 5.000 mAOD');
+    expect(inspector.getAttribute('aria-valuetext')).toContain('Observed low -4.000 and high 5.000 metres above Ordnance Datum');
+    expect(host.querySelectorAll('.level-graph-reading-point')).toHaveLength(2);
   },
 );
 
@@ -61,6 +71,9 @@ it('keeps the snapshot chart as the default and discards late results after swit
     click('1d');
     expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
     await vi.waitFor(() => expect(history.querySelector('svg')?.getAttribute('aria-label')).toContain('Past 24 hours'));
+    const inspector = history.querySelector('.level-graph-inspector')!;
+    inspector.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(inspector.getAttribute('aria-valuetext')).toContain('-0.120 metres at the gauge');
     finishWeek(Response.json(samples(168)));
     click('12h');
     expect(recent.hidden).toBe(false);
