@@ -1,4 +1,4 @@
-import content from '../../docs/design/historical-timeline/timeline-content.json';
+import { artworkNotes as paintingNotes, milestones, sources as sourceCatalog } from '../../docs/design/historical-timeline/timeline-content.json';
 import '../history.css';
 
 const paintings: Record<string, string> = {
@@ -18,8 +18,8 @@ const paintings: Record<string, string> = {
   'warren-survey-v1': new URL('../../docs/design/historical-timeline/assets/warren-survey-v1.webp', import.meta.url).href,
   'warren-dune-slack-v1': new URL('../../docs/design/historical-timeline/assets/warren-dune-slack-v1.webp', import.meta.url).href,
 };
-const sources: Record<string, { name: string; url: string }> = content.sources;
-const artworkNotes: Record<string, { text: string; sources: string[] }> = content.artworkNotes;
+const sources: Record<string, { name: string; url: string }> = sourceCatalog;
+const artworkNotes: Record<string, { text: string; sources: string[] }> = paintingNotes;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string) {
   const node = document.createElement(tag);
@@ -49,8 +49,10 @@ export function mountHistoryTimeline(host: HTMLElement) {
   const root = element('section', 'history-timeline');
   root.setAttribute('aria-label', 'Illustrated history of Ogmore, the Ewenny and Merthyr Mawr');
   const chapters = element('div', 'history-chapters');
-  const articles = content.milestones.map((milestone, index) => {
+  const articles = milestones.map((milestone, index) => {
+    const isFinale = milestone.id === 'crossing';
     const article = element('article', 'history-chapter');
+    if (isFinale) article.classList.add('history-chapter--finale');
     article.id = `history-period-${milestone.id}`;
     const headingId = `history-chapter-${milestone.id}`;
     article.setAttribute('aria-labelledby', headingId);
@@ -67,16 +69,25 @@ export function mountHistoryTimeline(host: HTMLElement) {
     const title = element('h2', '', milestone.title);
     title.id = headingId;
     title.tabIndex = -1;
+    if (!isFinale) caption.append(element('p', 'history-category', milestone.category));
     caption.append(
-      element('p', 'history-category', milestone.category),
       element('p', 'history-period', milestone.date),
       title,
       element('p', 'history-summary', milestone.summary),
-      sourceLinks(milestone.sources.slice(0, 2)),
     );
-    scene.append(painting, caption, element('p', 'history-art-label', milestone.artLabel));
+    const label = element('p', 'history-art-label', milestone.artLabel);
+    if (isFinale) {
+      const outlook = element('a', 'history-crossing-link', 'Check today’s crossing outlook →');
+      outlook.href = '#top';
+      outlook.dataset.openPage = '';
+      caption.append(outlook);
+      scene.append(painting, label, caption);
+    } else {
+      caption.append(sourceLinks(milestone.sources.slice(0, 2)));
+      scene.append(painting, caption, label);
+    }
     const notes = element('details', 'history-notes');
-    notes.append(element('summary', '', 'More about this period & sources'));
+    notes.append(element('summary', '', isFinale ? 'About the crossing & sources' : 'More about this period & sources'));
     const noteCopy = element('div', 'history-note-copy');
     noteCopy.append(
       element('p', '', milestone.context),
@@ -101,7 +112,7 @@ export function mountHistoryTimeline(host: HTMLElement) {
   dates.setAttribute('aria-label', 'History timeline');
   dates.append(element('p', 'history-rail-heading', 'Through time'));
   const dateList = element('ol', 'history-rail-list');
-  const dateButtons = content.milestones.map((milestone, index) => {
+  const dateButtons = milestones.map((milestone, index) => {
     const item = element('li');
     const button = element('button');
     button.type = 'button';
@@ -116,27 +127,13 @@ export function mountHistoryTimeline(host: HTMLElement) {
   dateList.style.setProperty('--history-period-count', String(dateButtons.length));
   dates.append(dateList);
   rail.append(dates);
-  const legends = [content.legend, ...content.additionalLegends].map(story => {
-    const legend = element('details', 'history-notes history-legend');
-    legend.append(element('summary', '', `Beside the history: ${story.title}`));
-    const copy = element('div', 'history-note-copy');
-    copy.append(
-      element('p', 'history-category', story.label),
-      element('h2', '', story.title),
-      element('p', '', story.text),
-      element('p', 'history-date-note', story.note),
-      sourceLinks(story.sources),
-    );
-    legend.append(copy);
-    return legend;
-  });
   const backToTop = element('button', 'history-back-to-top');
   backToTop.type = 'button';
   backToTop.hidden = true;
   backToTop.setAttribute('aria-label', 'Back to top of history');
   backToTop.title = 'Back to top';
   backToTop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 12 6-6 6 6M12 6v12"/></svg>';
-  root.append(rail, backToTop, chapters, ...legends);
+  root.append(rail, backToTop, chapters);
   host.replaceChildren(root);
   let current = -1;
   let frame: number | undefined;
@@ -169,6 +166,9 @@ export function mountHistoryTimeline(host: HTMLElement) {
     const tops = articles.map(article => article.getBoundingClientRect().top);
     let index = 0;
     tops.forEach((top, i) => { if (top <= line) index = i; });
+    if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1) {
+      index = articles.length - 1;
+    }
     markCurrent(index);
     const next = tops[index + 1];
     const fraction = next === undefined ? 0 : Math.max(0, Math.min(1, (line - tops[index]) / (next - tops[index])));

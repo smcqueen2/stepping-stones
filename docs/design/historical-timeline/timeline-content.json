@@ -173,11 +173,11 @@
       "dateNote":"The lease ended on 31 December 2020; the new agreement was reported on 19 July 2023.","sources":["nrw","agreement"]
     },
     {
-      "id":"crossing","date":"Still with us","shortDate":"Today","category":"The stepping stones","image":"present-castle","artLabel":"AI generated · present-day-inspired crossing scene",
-      "title":"A crossing through the centuries.",
-      "summary":"The stones probably began in the medieval period and were altered later. Records also recall baptisms beside the Ewenny and a possible supporting role for Old Star Cottage. This is a story of local life, not a sign that the crossing is safe today.",
-      "context":"Cadw describes a crossing of about 35 metres linking the castle bank with the floodplain between the Ewenny and Ogmore. RCAHMW's record of Old Star Cottage, a mid-eighteenth-century home near the stones, notes the area's association with baptisms and suggests the cottage was used during preparations. The reviewed record does not give a date or identify a particular ceremony.",
-      "dateNote":"The stones' builder and founding year remain uncertain. The cottage's suggested baptism role is qualified, and no date or denomination is assigned. Historical river use is not current crossing advice; river and tide conditions can submerge the stones.","sources":["stones","oldStar","listing"]
+      "id":"crossing","date":"Today","shortDate":"Today","category":"The stepping stones","image":"present-castle","artLabel":"AI generated · Ogmore Castle and the Ewenny stepping stones",
+      "title":"The river still runs.",
+      "summary":"Ogmore Castle’s ruined walls still stand above the Ewenny. When the water falls, the stepping stones reappear, tracing a route to the floodplain that people have followed for centuries.",
+      "context":"Cadw describes a crossing of about 35 metres linking the castle bank with the floodplain between the Ewenny and Ogmore. The stones probably date to the medieval period and were altered later. RCAHMW's record of Old Star Cottage, a mid-eighteenth-century home near the stones, notes the area's association with baptisms and suggests the cottage was used during preparations. The reviewed record does not give a date or identify a particular ceremony.",
+      "dateNote":"The stones' builder and founding year remain uncertain. The cottage's suggested baptism role is qualified, and no date or denomination is assigned. River and tide conditions can submerge the stones.","sources":["stones","oldStar","listing"]
     }
   ],
   "legend": {

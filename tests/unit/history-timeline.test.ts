@@ -62,10 +62,9 @@ it('renders all chapters in normal reading order with their artwork, AI labels, 
     expect(links.map(link => link.href)).toEqual([...milestone.sources, ...(artworkNote?.sources ?? [])].map(key => content.sources[key as keyof typeof content.sources].url));
     expect(links.every(link => link.protocol === 'https:' && link.rel.includes('noopener'))).toBe(true);
   });
-  expect(host.querySelector('.history-legend')!.textContent).toContain('Local folklore · undated');
 });
 
-it('places the new evidence in chronological order and keeps legends out of the dated rail', () => {
+it('places the milestones in chronological order and ends with the crossing', () => {
   const ids = content.milestones.map(milestone => milestone.id);
   expect(new Set(ids).size).toBe(ids.length);
   const index = (id: string) => { expect(ids).toContain(id); return ids.indexOf(id); };
@@ -76,15 +75,15 @@ it('places the new evidence in chronological order and keeps legends out of the 
   expect(index('estate')).toBeLessThan(index('rifle-range'));
   expect(index('rifle-range')).toBeLessThan(index('care'));
   expect(dates()).toHaveLength(content.milestones.length);
-  const legends = [...host.querySelectorAll('.history-legend')];
-  expect(legends).toHaveLength(2);
-  for (const [i, story] of [content.legend, ...content.additionalLegends].entries()) {
-    expect(legends[i].textContent).toContain(story.title);
-    expect(legends[i].textContent).toContain('Local folklore');
-    expect([...legends[i].querySelectorAll('a')].map(link => link.href))
-      .toEqual(story.sources.map(key => content.sources[key as keyof typeof content.sources].url));
-    expect(dates().some(button => button.textContent?.includes(story.title))).toBe(false);
-  }
+  const finale = articles.at(-1)!;
+  expect(finale.id).toBe('history-period-crossing');
+  expect(finale.classList.contains('history-chapter--finale')).toBe(true);
+  expect(finale.parentElement?.nextElementSibling).toBeNull();
+  expect(dates().at(-1)?.getAttribute('aria-controls')).toBe(finale.id);
+  expect(host.querySelector('.history-legend')).toBeNull();
+  const link = finale.querySelector('.history-crossing-link');
+  expect(link?.getAttribute('href')).toBe('#top');
+  expect(link?.hasAttribute('data-open-page')).toBe(true);
 });
 
 it('follows actual scroll position in both directions without changing focus or hiding chapters', () => {
@@ -100,6 +99,16 @@ it('follows actual scroll position in both directions without changing focus or 
   scrollTo(800 * (articles.length - 1));
   expect(active()).toBe(dates().at(-1));
   expect(host.querySelector<HTMLElement>('.history-timeline')!.style.getPropertyValue('--history-progress')).toBe('1');
+});
+
+it('marks the final milestone when the page ends before it reaches the scroll tracking line', () => {
+  const pageEnd = 800 * (articles.length - 1) - 420;
+  vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => offset);
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(pageEnd + window.innerHeight);
+  scrollTo(pageEnd - 75);
+  expect(active()).toBe(dates().at(-2));
+  scrollTo(pageEnd);
+  expect(active()).toBe(dates().at(-1));
 });
 
 it('jumps from timeline dots and date labels, preserves source notes and honours reduced motion', () => {
