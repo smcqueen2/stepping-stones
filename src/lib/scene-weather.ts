@@ -100,6 +100,7 @@ export function installSceneWeather(): () => void {
   const windControls = document.querySelector<HTMLElement>('#scene-wind');
   const windButtons = Array.from(windControls?.querySelectorAll<HTMLButtonElement>('button[data-wind-mode]') ?? []);
   const snowArt = Array.from(hero.querySelectorAll<HTMLImageElement>('img[data-snow-art]'));
+  const overcastArt = Array.from(hero.querySelectorAll<HTMLImageElement>('img[data-overcast-art]'));
   let mode: WeatherMode = 'live';
   let windMode: WindMode = 'live';
   let weather: SceneWeather | undefined;
@@ -119,6 +120,16 @@ export function installSceneWeather(): () => void {
     }
   } catch { /* A missing or expired cache simply triggers a fresh request. */ }
 
+  function loadWeatherArt(image: HTMLImageElement): void {
+    if (!image.dataset.src || image.hasAttribute('src')) return;
+    image.src = image.dataset.src;
+    void image.decode().then(() => {
+      if (!disposed) image.classList.add('is-ready');
+    }).catch(() => {
+      if (!disposed) image.removeAttribute('src');
+    });
+  }
+
   function render(): void {
     const fresh = weather && Date.now() - weather.observedAt <= MAX_AGE_MS;
     activeVisual = resolveSceneWeather(mode, windMode, fresh ? weather!.visual : undefined);
@@ -126,6 +137,11 @@ export function installSceneWeather(): () => void {
     hero!.dataset.windMode = windMode;
     hero!.dataset.windStrength = activeVisual.wind.toFixed(2);
     hero!.dataset.snowCover = String(activeVisual.snow > 0.01);
+    const cloudCover = clamp((activeVisual.clouds - 0.35) / 0.65) * 0.82;
+    const rainCover = activeVisual.rain > 0 ? 0.72 + 0.28 * activeVisual.rain : 0;
+    const overcast = Math.max(cloudCover, rainCover);
+    hero!.dataset.overcast = String(overcast > 0);
+    hero!.style.setProperty('--weather-overcast', overcast.toFixed(3));
     hero!.style.setProperty('--weather-clouds', activeVisual.clouds.toFixed(3));
     hero!.style.setProperty('--weather-fog', activeVisual.fog.toFixed(3));
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.weatherMode === mode)));
@@ -143,19 +159,9 @@ export function installSceneWeather(): () => void {
       status.textContent = parts.join(' · ');
     }
 
-    // Fetch the extra artwork only when snow is first requested. It remains
-    // available for later previews and for the static/reduced-motion scene.
-    if (activeVisual.snow > 0.01) {
-      for (const image of snowArt) {
-        if (!image.dataset.src || image.hasAttribute('src')) continue;
-        image.src = image.dataset.src;
-        void image.decode().then(() => {
-          if (!disposed) image.classList.add('is-ready');
-        }).catch(() => {
-          if (!disposed) image.removeAttribute('src');
-        });
-      }
-    }
+    // Load optional weather artwork after the matching conditions first appear.
+    if (overcast > 0) overcastArt.forEach(loadWeatherArt);
+    if (activeVisual.snow > 0.01) snowArt.forEach(loadWeatherArt);
   }
 
   function schedule(): void {

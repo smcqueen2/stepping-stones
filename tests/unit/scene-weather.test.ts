@@ -105,12 +105,15 @@ describe('live weather and manual scene buttons', () => {
 
   it('applies live weather without the developer controls or caption', async () => {
     document.body.innerHTML = '<div class="hero-art"></div>';
-    fetchMock.mockResolvedValue({ ok: true, json: async () => payload({ weather_code: 61 }) });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => payload({ weather_code: 61, cloud_cover: 20 }) });
     dispose = installSceneWeather();
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(getSceneWeatherVisual().rain).toBeGreaterThan(0);
     expect(document.querySelector<HTMLElement>('.hero-art')?.dataset.windMode).toBe('live');
+    const hero = document.querySelector<HTMLElement>('.hero-art')!;
+    expect(hero.dataset.overcast).toBe('true');
+    expect(Number(hero.style.getPropertyValue('--weather-overcast'))).toBeGreaterThan(0.7);
   });
 
   it('keeps a manual choice when the live request finishes and restores Live on demand', async () => {
@@ -171,6 +174,39 @@ describe('live weather and manual scene buttons', () => {
     expect(document.querySelector<HTMLElement>('.hero-art')?.dataset.snowCover).toBe('false');
     click('snow');
     images.forEach(image => expect(image.decode).toHaveBeenCalledTimes(1));
+  });
+
+  it('loads the painted overcast sky on demand and fades it out on clear days', async () => {
+    const hero = document.querySelector<HTMLElement>('.hero-art')!;
+    const panels = Array.from({ length: 3 }, () => {
+      const image = document.createElement('img');
+      image.dataset.overcastArt = '';
+      image.dataset.src = '/images/hero/01_sky_overcast.webp';
+      image.decode = vi.fn().mockResolvedValue(undefined);
+      hero.append(image);
+      return image;
+    });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => payload({ weather_code: 0, cloud_cover: 10 }) });
+
+    dispose = installSceneWeather();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hero.dataset.overcast).toBe('false');
+    panels.forEach(image => expect(image.hasAttribute('src')).toBe(false));
+
+    click('rain');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hero.dataset.overcast).toBe('true');
+    expect(Number(hero.style.getPropertyValue('--weather-overcast'))).toBeGreaterThan(0.9);
+    panels.forEach(image => {
+      expect(image.getAttribute('src')).toBe(image.dataset.src);
+      expect(image.classList.contains('is-ready')).toBe(true);
+    });
+
+    click('clear');
+    expect(hero.dataset.overcast).toBe('false');
+    expect(Number(hero.style.getPropertyValue('--weather-overcast'))).toBe(0);
+    click('rain');
+    panels.forEach(image => expect(image.decode).toHaveBeenCalledOnce());
   });
 
   it('keeps other snow artwork usable if one image fails, and retries that image later', async () => {

@@ -11,6 +11,98 @@
   transition: filter 1200ms ease;
 }
 
+.hero-clouds {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hero-cloud-track {
+  --cloud-width: 44%;
+  position: absolute;
+  inset: 4% 0 auto;
+  height: 19%;
+  animation: cloud-glide 112s linear -38s infinite paused;
+}
+
+.hero-cloud-track::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: var(--cloud-width);
+  height: 100%;
+  /* Sample a patch of sky above the cutouts in the original painting. */
+  background: url('/images/hero/01_sky.webp') 4% 3% / 227% 530% no-repeat;
+  mask-image: radial-gradient(ellipse closest-side, #000 34%, #000c 62%, transparent);
+  opacity: .8;
+}
+
+.hero-cloud-track-far {
+  --cloud-width: 38%;
+  top: 8%;
+  height: 16%;
+  animation-duration: 159s;
+  animation-delay: -116s;
+}
+
+.hero-cloud-track-far::before {
+  background-size: 264% 630%;
+  background-position: 100% 1%;
+  opacity: .6;
+}
+
+.hero-art[data-sky-motion="running"]:not([data-lighting="night"]) .hero-cloud-track {
+  animation-play-state: running;
+}
+
+@keyframes cloud-glide {
+  /* Each patch leaves the right edge fully before wrapping to the left. */
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(100% + var(--cloud-width))); }
+}
+
+.hero-overcast {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask: url('/images/hero/01_sky.webp') center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+
+.hero-overcast:not(:has(img:not(.is-ready))) { opacity: var(--weather-overcast, 0); }
+
+.hero-overcast-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr));
+  width: 300%;
+  height: 34%;
+  animation: overcast-drift 360s linear -48s infinite paused;
+}
+
+.hero-overcast-track img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* Mirror the middle panel so adjoining edges have the same paint. */
+.hero-overcast-track img:nth-child(2) { transform: scaleX(-1); }
+
+.hero-art[data-sky-motion="running"][data-overcast="true"] .hero-overcast-track:not(:has(img:not(.is-ready))) {
+  animation-play-state: running;
+}
+
+@keyframes overcast-drift {
+  /* The first and last panels match exactly where the loop wraps. */
+  from { transform: translateX(calc(-200% / 3)); }
+  to { transform: translateX(0); }
+}
+
 .hero-light,
 .hero-stars,
 .hero-weather-clouds,
@@ -95,5 +187,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hero-clouds { display: none; }
+  .hero-overcast { transition: none; }
+  .hero-overcast-track { animation: none; }
   .hero-star { animation: none; opacity: .65; transform: none; }
 }
