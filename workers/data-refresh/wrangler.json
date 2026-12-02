@@ -6,6 +6,6 @@
   "workers_dev": true,
   "triggers": { "crons": ["*/15 * * * *"] },
   "kv_namespaces": [{ "binding": "SNAPSHOTS", "id": "00000000000000000000000000000000" }],
-  "vars": { "ALLOWED_ORIGINS": "https://smcqueen2.github.io" },
+  "vars": { "ALLOWED_ORIGINS": "https://smcqueen2.github.io,https://ogmore-stepping-stones.github.io" },
   "observability": { "enabled": true }
 }
