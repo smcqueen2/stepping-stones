@@ -219,7 +219,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 }
 .forecast-bands { position: relative; }
 .forecast-band-label { position: absolute; inset-inline-start: 0; transform: translateY(-50%); font-size: 11px; font-weight: 600; line-height: 1.2; }
-.forecast-chart svg { display: block; width: 100%; overflow: visible; border-bottom: 1px solid var(--card-border); cursor: crosshair; }
+.forecast-plot { position: relative; min-width: 0; }
+.forecast-chart svg { display: block; width: 100%; overflow: visible; border-bottom: 1px solid var(--card-border); }
+.forecast-inspector { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-y pinch-zoom; }
+.forecast-inspector:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 .forecast-risk-plot { height: clamp(125px, 24vh, 190px); }
 .forecast-band { fill: currentColor; opacity: .065; }
 .forecast-guide { stroke: currentColor; stroke-width: 1.6; stroke-dasharray: .1 5; stroke-linecap: round; }
@@ -234,14 +237,16 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .forecast-series-score .forecast-swatch { height: 2px; border: 0; background: linear-gradient(to right, var(--good), var(--warn), var(--bad)); }
 .forecast-series-river .forecast-swatch { border-block-start-style: dashed; }
 .forecast-series-tide .forecast-swatch { border-block-start-style: dotted; }
-.forecast-readings { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 5px; font-size: 11px; }
-.forecast-reading-time { max-width: 100%; min-height: 32px; padding: 4px 6px; border: 1px solid var(--card-border); border-radius: 5px; background: var(--bg); color: var(--ink); }
-.forecast-reading-values { color: var(--muted); font-variant-numeric: tabular-nums; }
+.forecast-readings { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; margin-top: 5px; font-size: 11px; }
+.forecast-reading-time { font-weight: 650; }
+.forecast-reading-time, .forecast-reading-values { font-variant-numeric: tabular-nums; }
 .forecast-reading-marker { stroke: var(--ink); stroke-width: 1; opacity: .4; pointer-events: none; }
+.forecast-reading-point { stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-dasharray: none; pointer-events: none; }
+.forecast-reading-point.forecast-series-score { stroke: url(#forecast-risk-colour); }
 .forecast-advice-guide { stroke: currentColor; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .forecast-advice-key .forecast-swatch { border-block-start-style: dashed; }
 .forecast-reading-advice { font-weight: 650; }
-.forecast-chart[data-model-only='true'] .forecast-line.forecast-series-score { stroke: var(--muted); }
+.forecast-chart[data-model-only='true'] :is(.forecast-line, .forecast-reading-point).forecast-series-score { stroke: var(--muted); }
 .forecast-chart[data-model-only='true'] .forecast-series-score .forecast-swatch { background: var(--muted); }
 .forecast-chart[data-model-only='true'] .state-good { color: var(--muted); }
 .forecast-times { grid-column: 2; display: grid; grid-template-columns: repeat(4, 1fr) 0; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }

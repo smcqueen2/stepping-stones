@@ -123,50 +123,79 @@ function forecastAdvice(state: StateLabel, warning: WarningSummary) {
   return !warning.verified && advised === 'Likely Passable' ? 'Warning status unverified' : advised;
 }
 
-function forecastReadings(svg: SVGSVGElement, points: Point[], now: number, x: (at: number) => number, warning: WarningSummary, previous?: string) {
+function forecastReadings(svg: SVGSVGElement, inspector: HTMLElement, points: Point[], now: number,
+  x: (at: number) => number, y: (value: number) => number, warning: WarningSummary, previous?: string) {
   const readings = document.createElement('div');
   readings.className = 'forecast-readings';
-  const time = document.createElement('select');
+  const time = document.createElement('time');
   time.className = 'forecast-reading-time';
-  time.setAttribute('aria-label', 'Time for gauge readings');
-  const result = document.createElement('output');
+  const result = document.createElement('span');
   result.className = 'forecast-reading-values';
-  const advice = document.createElement('output');
-  advice.className = `forecast-reading-advice state-${warning.advice === 'Do not cross' ? 'bad' : warning.advice === 'Caution' ? 'caution' : 'pending'}`;
+  const advice = document.createElement('span');
   const marker = svgElement('line', {
     class: 'forecast-reading-marker', x1: 0, x2: 0, y1: 0, y2: 100, 'vector-effect': 'non-scaling-stroke',
   });
-  svg.append(marker);
+  const keys = ['river', 'tide', 'score'] as const;
+  const dots = keys.map(key => svgElement('line', {
+    class: `forecast-reading-point forecast-series-${key}`, 'vector-effect': 'non-scaling-stroke',
+  }));
+  svg.append(marker, ...dots);
+  inspector.setAttribute('aria-valuemin', '1');
+  inspector.setAttribute('aria-valuemax', String(points.length));
+  let selected = -1;
 
-  for (const point of points) {
-    const option = document.createElement('option');
-    option.value = point.at === now ? 'now' : String(point.at);
-    option.textContent = point.at === now ? 'Now' : clock.format(point.at);
-    time.append(option);
-  }
-  if (previous && Array.from(time.options).some(option => option.value === previous)) time.value = previous;
-
-  function render() {
-    const point = points[time.selectedIndex];
+  function select(index: number) {
+    if (selected === index) return;
+    selected = index;
+    const point = points[index];
     const position = x(point.at);
     marker.setAttribute('x1', String(position));
     marker.setAttribute('x2', String(position));
+    for (const [i, dot] of dots.entries()) {
+      const value = point[keys[i]];
+      dot.style.display = finite(value) ? '' : 'none';
+      if (!finite(value)) continue;
+      dot.setAttribute('x1', String(position));
+      dot.setAttribute('x2', String(position + .001));
+      dot.setAttribute('y1', String(y(value)));
+      dot.setAttribute('y2', String(y(value)));
+    }
+    time.dateTime = new Date(point.at).toISOString();
+    time.textContent = point.at === now ? 'Now' : clock.format(point.at);
     const reading = (level: number | undefined, unit: string) => finite(level) ? `${level.toFixed(2)} ${unit}` : 'unavailable';
     result.textContent = `River ${reading(point.riverLevel, 'm')} · Tide ${reading(point.tideLevel, 'mAOD')}`;
-    advice.textContent = forecastAdvice(point.state, warning);
+    const guidance = forecastAdvice(point.state, warning);
+    const tone = guidance === 'Do not cross' || guidance === 'Likely Unpassable' ? 'bad'
+      : guidance.startsWith('Caution') ? 'caution' : guidance === 'Likely Passable' ? 'good' : 'pending';
+    advice.className = `forecast-reading-advice state-${tone}`;
+    advice.textContent = guidance;
+    inspector.dataset.pointAt = String(point.at);
+    inspector.setAttribute('aria-valuenow', String(index + 1));
+    inspector.setAttribute('aria-valuetext', `${point.at === now ? 'Now' : spokenClock.format(point.at)}. ${result.textContent}. ${advice.textContent}.`);
   }
-  time.addEventListener('change', render);
-  svg.addEventListener('click', event => {
-    const bounds = svg.getBoundingClientRect();
+  function selectAtPointer(event: PointerEvent) {
+    const bounds = inspector.getBoundingClientRect();
     if (!bounds.width) return;
     const target = (event.clientX - bounds.left) / bounds.width * 100;
-    time.selectedIndex = points.reduce((nearest, point, i) =>
-      Math.abs(x(point.at) - target) < Math.abs(x(points[nearest].at) - target) ? i : nearest, 0);
-    render();
+    select(points.reduce((nearest, point, i) =>
+      Math.abs(x(point.at) - target) < Math.abs(x(points[nearest].at) - target) ? i : nearest, 0));
+  }
+  inspector.addEventListener('pointermove', selectAtPointer);
+  inspector.addEventListener('pointerdown', selectAtPointer);
+  inspector.addEventListener('keydown', event => {
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': case 'ArrowDown': next = selected - 1; break;
+      case 'ArrowRight': case 'ArrowUp': next = selected + 1; break;
+      case 'Home': next = 0; break;
+      case 'End': next = points.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    select(Math.max(0, Math.min(next, points.length - 1)));
   });
-  render();
-  readings.append(time, result);
-  if (warning.advice || !warning.verified) readings.append(advice);
+  select(Math.max(0, points.findIndex(point => String(point.at) === previous)));
+  readings.append(time, result, advice);
   return readings;
 }
 
@@ -233,9 +262,19 @@ export function renderForecastChart(host: HTMLElement, now: number, window: Fore
   const chart = document.createElement('div');
   chart.className = 'forecast-chart';
   chart.dataset.modelOnly = String(modelOnly);
-  const previous = host.querySelector<HTMLSelectElement>('.forecast-reading-time');
-  const retainedFocus = previous && document.activeElement === previous;
-  chart.append(forecastLegend(stations, warning), labels, svg, times, forecastReadings(svg, window.points, now, x, warning, previous?.value));
+  const plot = document.createElement('div');
+  plot.className = 'forecast-plot';
+  const inspector = document.createElement('div');
+  inspector.className = 'forecast-inspector';
+  inspector.tabIndex = 0;
+  inspector.setAttribute('role', 'slider');
+  inspector.setAttribute('aria-label', 'Forecast time');
+  inspector.setAttribute('aria-description', 'Use the arrow keys to review the readings for each forecast point.');
+  plot.append(svg, inspector);
+  const previous = host.querySelector<HTMLElement>('.forecast-inspector');
+  const retainedFocus = document.activeElement === previous;
+  chart.append(forecastLegend(stations, warning), labels, plot, times,
+    forecastReadings(svg, inspector, window.points, now, x, y, warning, previous?.dataset.pointAt));
   host.replaceChildren(chart);
-  if (retainedFocus) chart.querySelector<HTMLSelectElement>('.forecast-reading-time')?.focus({ preventScroll: true });
+  if (retainedFocus) inspector.focus({ preventScroll: true });
 }
