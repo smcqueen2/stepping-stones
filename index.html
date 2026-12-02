@@ -192,7 +192,7 @@
             </div>
             <p id="outlook-as-of" class="outlook-as-of"></p>
             <p id="outlook-model-result" class="outlook-context">Estimate uses Bridgend and regional tide readings.</p>
-            <p class="outlook-links"><a href="#live" data-open-dialog>Readings</a><a href="#forecast" data-open-dialog>Full forecast ↗</a></p>
+            <p class="outlook-links"><a href="#live" data-open-dialog>Readings</a><a href="#forecast" data-open-dialog>12-hour forecast ↗</a></p>
             <p class="outlook-disclaimer">Illustrated prediction. Always assess on site.</p>
           </div>
           <p id="outlook-art-status" class="outlook-context" role="status"></p>
@@ -347,11 +347,12 @@
         <details class="nrw-warning-sources">
           <summary>Official NRW warnings &amp; monitored areas</summary>
           <div id="nrw-warning-messages"></div>
-          <p class="muted small">We check two local warning areas and two broader alert areas. A wider-area alert does not establish flooding at the stones. Current warnings remain relevant when you view a future model estimate. The absence of a warning does not mean the crossing is safe.</p>
+          <p class="muted small">We check two local warning areas and three broader alert areas. A wider-area alert does not establish flooding at the stones. Current warnings remain relevant when you view a future model estimate. The absence of a warning does not mean the crossing is safe.</p>
           <ul>
             <li><a href="https://flood-warning.naturalresources.wales/Detail/102FWB402A" target="_blank" rel="noopener noreferrer">Tidal area at Ogmore Castle</a></li>
             <li><a href="https://flood-warning.naturalresources.wales/Detail/102FWB108A" target="_blank" rel="noopener noreferrer">River Ewenny at Ewenny Village · includes Ogmore Castle</a></li>
             <li><a href="https://flood-warning.naturalresources.wales/Detail/102WABF20" target="_blank" rel="noopener noreferrer">Rivers Llynfi and Ogmore · wider catchment</a></li>
+            <li><a href="https://flood-warning.naturalresources.wales/Detail/102WABF21" target="_blank" rel="noopener noreferrer">River Ewenny and Vale of Glamorgan west · wider catchment</a></li>
             <li><a href="https://flood-warning.naturalresources.wales/Detail/102WABT04" target="_blank" rel="noopener noreferrer">Swansea Bay and the Gower coast · wider coast</a></li>
           </ul>
           <p class="muted small">Contains Natural Resources Wales information © Natural Resources Wales and Database Right. All rights Reserved. Reused under the Open Government Licence.</p>
@@ -361,15 +362,17 @@
         <p class="muted small">Tide timing data: <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener noreferrer">Open-Meteo Marine</a>, generated using <a href="https://doi.org/10.48670/moi-00016" target="_blank" rel="noopener noreferrer">E.U. Copernicus Marine Service Information</a>. Timing estimates are our adaptation of data supplied under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. The regional NRW gauge still supplies the crossing model's tide input.</p>
       </dialog>
 
-      <dialog id="forecast" class="app-dialog forecast-dialog" aria-labelledby="forecast-title">
-        <div class="dialog-heading"><h2 id="forecast-title">Forecast</h2><button type="button" data-close-dialog aria-label="Close forecast">Close</button></div>
-        <p class="muted small">These are environmental model estimates. Check the current NRW warning advice on the crossing page before making a decision.</p>
-        <p>
-          Forecast blends tide cycle projection, expected rainfall, and river trend to estimate
-          likely crossing conditions through the day.
-        </p>
-        <div id="forecast-summary" class="cards"></div>
-        <div id="forecast-timeline" class="timeline" aria-label="Hourly forecast timeline"></div>
+      <dialog id="forecast" class="app-dialog forecast-dialog" aria-labelledby="forecast-title" aria-describedby="forecast-context">
+        <div class="dialog-heading"><h2 id="forecast-title">Crossing forecast</h2><button type="button" data-close-dialog aria-label="Close forecast">Close</button></div>
+        <p id="forecast-context" class="forecast-context muted small">Next 12 hours · Ogmore local time</p>
+        <div id="forecast-warning" class="nrw-warning forecast-warning" role="status">
+          <strong id="forecast-warning-title">Checking official NRW warnings…</strong>
+          <p id="forecast-warning-detail"></p>
+          <div class="nrw-warning-footer"><span id="forecast-warning-checked"></span><a id="forecast-warning-link" href="https://flood-warning.naturalresources.wales/Detail/102FWB402A" target="_blank" rel="noopener noreferrer">Check NRW ↗</a></div>
+        </div>
+        <div id="forecast-chart">Loading forecast…</div>
+        <p class="muted small">River and tide use their recent gauge ranges. The river line projects the Bridgend trend. Current NRW advice takes priority over the model.</p>
+        <p class="muted small">Model estimate. Check current NRW warnings and assess the crossing on site.</p>
       </dialog>
 
       <dialog id="report" class="app-dialog report-dialog" aria-labelledby="report-title" aria-describedby="report-intro">

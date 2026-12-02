@@ -39,9 +39,10 @@ The all-areas feed is filtered by exact IDs from `data/nrw-warning-areas.json`, 
 | [102FWB402A — Tidal area at Ogmore Castle](https://flood-warning.naturalresources.wales/Detail/102FWB402A) | Explicitly covers properties near the public house and castle. |
 | [102FWB108A — River Ewenny at Ewenny Village](https://flood-warning.naturalresources.wales/Detail/102FWB108A) | Its official description also explicitly includes the public-house vicinity at Ogmore Castle, as well as the B4265 bridge. |
 | [102WABF20 — Rivers Llynfi and Ogmore](https://flood-warning.naturalresources.wales/Detail/102WABF20) | Wider river-catchment alert context, connected to the downstream Ogmore system; labelled wider area, not a claim of flooding at the stones. |
+| [102WABF21 — River Ewenny and Vale of Glamorgan west](https://flood-warning.naturalresources.wales/Detail/102WABF21) | Wider Ewenny catchment alert, including the river monitored at Keepers Lodge upstream of the crossing. |
 | [102WABT04 — Swansea Bay and the Gower coast](https://flood-warning.naturalresources.wales/Detail/102WABT04) | Official description spans Llangennith to Llantwit Major, including the Ogmore coast. Labelled wider coastal context. |
 
-Individual warnings elsewhere in these wider regions are not automatically added; only these four area IDs are monitored. Warning-area boundaries/definitions can change. The monitored list is explicit and inspectable in Readings, rather than a claim that all possible local flood hazards are covered.
+The five area IDs are listed in Readings. Wider catchment and coastal alerts give regional context. Warning-area boundaries and definitions can change.
 
 ## Status and precautionary advice
 
@@ -52,7 +53,9 @@ Individual warnings elsewhere in these wider regions are not automatically added
 - Missing key, authentication/rate-limit/server errors, timeout, malformed/partial feed, unknown relevant severity or unverifiable dates: **status unavailable**, never “no warnings”.
 - A last-known active warning remains visible as **last known / current status unverified** through an outage or expiry; its precautionary advice is retained until a newer valid response clears it. An older deployment/cache cannot erase a newer warning already seen by the tab.
 
-The model score/result and the warning escalation stay separate. Neither gauge values, forecast scores nor illustrative water coverage are altered by warning severity. The selected future model hour does not change current official warning status, and the forecast dialog explains that distinction.
+The forecast chart shows the current NRW notice, including its time and source. During an alert or warning the model line becomes neutral, with the minimum precaution shown as a separate dotted guide. The selected forecast hour uses the same warning advice as the landing page. When the warning status is unavailable, the chart labels low scores as lower model risk. Treat current advice as applicable while the alert or warning is in force and check NRW for updates.
+
+NRW's [public data catalogue](https://api-portal.naturalresources.wales/apis) lists recent and historical gauge readings and a separate [five-day area-level risk outlook](https://5-day-flood-risk.naturalresources.wales/). The river line in this project is a projection of the recent Bridgend trend plus modelled rainfall. Keepers Lodge provides observed Ewenny levels in Readings.
 
 Warning **check time** is separate from issue/message time. An old message can still be active in a fresh feed. Only successful parsing sets `checkedAt`; failed attempts use `attemptedAt` and retain the original successful time under `lastKnown`. The browser expires verification after **45 minutes**: an operational allowance for source publication, scheduled build and client refresh, not a physical safety threshold or guaranteed delivery time. Re-rendering an open tab never resets that clock. A failed browser JSON refresh also removes verification immediately.
 

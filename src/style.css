@@ -16,6 +16,7 @@
   --water-accent: #486f82;
   --river-line: #537965;
   --tide-line: #527e92;
+  --forecast-river-line: #795b87;
   --reference-low: #788879;
   --reference-high: #967b5a;
   --timeline-dot: #8a9f90;
@@ -45,6 +46,7 @@
   --water-accent: #a6c7d5;
   --river-line: #8ebf9f;
   --tide-line: #9ac5d7;
+  --forecast-river-line: #ccaedc;
   --reference-low: #94ab9a;
   --reference-high: #c3ac8b;
   --timeline-dot: #8da797;
@@ -201,7 +203,54 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .site-footer { padding: 15px 25px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 22px; font-size: 11px; color: var(--muted); }
 .site-footer p { margin: 0; }
 .app-dialog { width: min(700px, calc(100% - 32px)); max-height: min(85dvh, 900px); overflow: auto; border: 0; border-radius: 7px; background: var(--bg); color: var(--ink); padding: 26px; box-shadow: 0 24px 80px rgb(var(--shadow) / .33); }
-.forecast-dialog { width: min(980px, calc(100% - 32px)); }
+.forecast-dialog .dialog-heading { margin-bottom: 0; }
+.forecast-context { margin: 4px 0 16px; }
+.forecast-dialog > p:not(.forecast-context) { margin: 10px 0 0; }
+.forecast-warning { margin: 0 0 12px; }
+.forecast-warning[data-tone='caution'] { background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.forecast-chart {
+  display: grid;
+  grid-template-columns: clamp(58px, 19vw, 108px) minmax(0, 1fr);
+  gap: 6px 10px;
+  padding: 16px 12px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--card);
+}
+.forecast-bands { position: relative; }
+.forecast-band-label { position: absolute; inset-inline-start: 0; transform: translateY(-50%); font-size: 11px; font-weight: 600; line-height: 1.2; }
+.forecast-chart svg { display: block; width: 100%; overflow: visible; border-bottom: 1px solid var(--card-border); cursor: crosshair; }
+.forecast-risk-plot { height: clamp(125px, 24vh, 190px); }
+.forecast-band { fill: currentColor; opacity: .065; }
+.forecast-guide { stroke: currentColor; stroke-width: 1.6; stroke-dasharray: .1 5; stroke-linecap: round; }
+.forecast-time-guide { stroke: var(--card-border); stroke-width: 1; opacity: .75; }
+.forecast-line { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.forecast-line.forecast-series-score { stroke: url(#forecast-risk-colour); stroke-width: 2.8; }
+.forecast-series-river { color: var(--forecast-river-line); stroke-dasharray: 5 4; }
+.forecast-series-tide { color: var(--tide-line); stroke-dasharray: 1 4; }
+.forecast-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; margin: 0 0 6px; list-style: none; font-size: 11px; }
+.forecast-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.forecast-swatch { width: 16px; border-block-start: 2px solid currentColor; }
+.forecast-series-score .forecast-swatch { height: 2px; border: 0; background: linear-gradient(to right, var(--good), var(--warn), var(--bad)); }
+.forecast-series-river .forecast-swatch { border-block-start-style: dashed; }
+.forecast-series-tide .forecast-swatch { border-block-start-style: dotted; }
+.forecast-readings { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 5px; font-size: 11px; }
+.forecast-reading-time { max-width: 100%; min-height: 32px; padding: 4px 6px; border: 1px solid var(--card-border); border-radius: 5px; background: var(--bg); color: var(--ink); }
+.forecast-reading-values { color: var(--muted); font-variant-numeric: tabular-nums; }
+.forecast-reading-marker { stroke: var(--ink); stroke-width: 1; opacity: .4; pointer-events: none; }
+.forecast-advice-guide { stroke: currentColor; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.forecast-advice-key .forecast-swatch { border-block-start-style: dashed; }
+.forecast-reading-advice { font-weight: 650; }
+.forecast-chart[data-model-only='true'] .forecast-line.forecast-series-score { stroke: var(--muted); }
+.forecast-chart[data-model-only='true'] .forecast-series-score .forecast-swatch { background: var(--muted); }
+.forecast-chart[data-model-only='true'] .state-good { color: var(--muted); }
+.forecast-times { grid-column: 2; display: grid; grid-template-columns: repeat(4, 1fr) 0; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.forecast-times time { justify-self: start; transform: translateX(-50%); }
+.forecast-times time:first-child { transform: none; }
+.forecast-times time:last-child { justify-self: end; transform: none; }
+@media (max-width: 460px) {
+  .forecast-times time:nth-child(even) { visibility: hidden; }
+}
 .app-dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(4px); }
 .dialog-heading { display: flex; align-items: start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
 .dialog-heading h2 { font: 400 30px/1.1 Georgia, serif; margin: 0; }
@@ -216,11 +265,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .dialog-links { display: flex; flex-wrap: wrap; gap: 16px; }
-#forecast-summary { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.timeline { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
-.timeline-item { text-align: left; padding: 14px; border: 1px solid var(--card-border); border-radius: 5px; background: var(--card); }
-.timeline-item .forecast-time { display: block; font-size: 13px; font-weight: 600; margin: 0 0 8px; }
-.timeline-item p { margin: 4px 0; font-size: 12px; }
 .button-link { display: inline-block; border: 0; padding: 10px 17px; border-radius: 24px; background: var(--ink); color: var(--bg); }
 .report-dialog { width: min(470px, calc(100% - 32px)); }
 .report-dialog .dialog-heading { margin-bottom: 12px; }

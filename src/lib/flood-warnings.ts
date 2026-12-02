@@ -85,13 +85,18 @@ export function applyWarningAdvice(model: { available: boolean; state: string },
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
 const setText = (id: string, value: string) => { const node = document.getElementById(id); if (node && node.textContent !== value) node.textContent = value; };
 export function renderFloodWarnings(summary: ReturnType<typeof floodWarningSummary>) {
-  const host = document.getElementById('nrw-warning');
-  if (host) host.dataset.tone = summary.tone;
-  setText('nrw-warning-title', summary.headline);
+  const checked = summary.checkedAt ? `${summary.verified ? 'Checked' : 'Last verified'} ${clock.format(Date.parse(summary.checkedAt))}` : '';
+  for (const id of ['nrw-warning', 'forecast-warning']) {
+    const host = document.getElementById(id);
+    if (host) host.dataset.tone = summary.tone;
+    setText(`${id}-title`, summary.headline);
+    setText(`${id}-checked`, checked);
+    document.getElementById(`${id}-link`)?.setAttribute('href', summary.sourceUrl);
+  }
   setText('nrw-warning-detail', summary.detail);
-  setText('nrw-warning-checked', summary.checkedAt ? `${summary.verified ? 'Checked' : 'Last verified'} ${clock.format(Date.parse(summary.checkedAt))}` : '');
-  const link = document.getElementById('nrw-warning-link');
-  link?.setAttribute('href', summary.sourceUrl);
+  const precaution = summary.advice === 'Do not cross' ? ' Do not attempt the crossing.'
+    : summary.advice === 'Caution' ? ' Treat the crossing with caution while the alert is in force.' : '';
+  setText('forecast-warning-detail', summary.detail + precaution);
   const details = document.getElementById('nrw-warning-messages');
   if (!details) return;
   const signature = JSON.stringify([summary.headline, summary.checkedAt, summary.warnings]);

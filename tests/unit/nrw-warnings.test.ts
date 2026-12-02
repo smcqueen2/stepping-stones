@@ -50,6 +50,11 @@ it('only monitors the explicit local, catchment and coastal areas, not unrelated
   expect(parseWarningFeed(data, now)[0]).toMatchObject({ areaName: 'River Ewenny at Ewenny Village', scope: 'local' });
   data.features[0].properties.FWACODE = '102WABF20';
   expect(parseWarningFeed(data, now)[0].scope).toBe('catchment');
+  data.features[0].properties.FWACODE = '102WABF21';
+  expect(parseWarningFeed(data, now)[0]).toMatchObject({
+    areaName: 'River Ewenny and Vale of Glamorgan west', scope: 'catchment',
+    sourceUrl: 'https://flood-warning.naturalresources.wales/Detail/102WABF21',
+  });
   data.features[0].properties.FWACODE = '102WABT04';
   expect(parseWarningFeed(data, now)[0].scope).toBe('coast');
 });

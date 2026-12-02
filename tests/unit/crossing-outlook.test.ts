@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { crossingReason, installCrossingOutlook, selectOutlook, waterAppearance, type OutlookData } from '../../src/lib/crossing-outlook';
+import { forecastWindow } from '../../src/lib/forecast-chart';
 import type { ForecastHour, LivePayload } from '../../src/lib/types';
 import { monitoringFixture, warningFixture } from '../fixtures/monitoring';
 
@@ -59,6 +60,25 @@ describe('plain-language crossing reasons', () => {
 });
 
 describe('selected prediction and illustrated water', () => {
+  it('keeps hourly points in the next 12 hours and clips the last segment to the window', () => {
+    const data = fixture();
+    const hour = data.forecast!.hours[1];
+    const window = forecastWindow([
+      ...data.forecast!.hours,
+      { ...hour, timestamp: iso(680), riskScore: .4, projectedRiverLevelM: .8, projectedTideLevelMAOD: -2,
+        riskComponents: { river: .3, tide: .2, rain: .4 } },
+      { ...hour, timestamp: iso(740), riskScore: .7, projectedRiverLevelM: 1.1, projectedTideLevelMAOD: 1,
+        riskComponents: { river: .6, tide: .8, rain: .4 } },
+    ], now, { score: .3, state: 'Likely Passable' })!;
+    expect(window.points.map(point => point.at)).toEqual([0, 20, 80, 200, 680].map(minutes => Date.parse(iso(minutes))));
+    expect(window.end).toBe(Date.parse(iso(720)));
+    expect(window.endValues?.score).toBeCloseTo(.6);
+    expect(window.endValues?.river).toBeCloseTo(.5);
+    expect(window.endValues?.tide).toBeCloseTo(.6);
+    expect(window.points.at(-1)).toMatchObject({ riverLevel: .8, tideLevel: -2 });
+    expect(forecastWindow([{ ...hour, timestamp: iso(780) }], now, { score: .3, state: 'Likely Passable' })).toBeUndefined();
+  });
+
   it('uses the actual future hour for each preset and keeps gauge units separate', () => {
     const data = fixture();
     const next = selectOutlook(data, 60, now);
@@ -114,9 +134,9 @@ describe('forecast overlay controls', () => {
         <div id="water-level-tide"><span id="tide-glance-status"></span><span id="tide-glance-high"></span><span id="tide-glance-countdown"></span><span id="tide-glance-low"></span></div></section>
       <span id="tide-value"></span><span id="river-value"></span><span id="outlook-freshness"></span><span id="data-freshness"></span><span id="footer-updated"></span>
       <button data-outlook-minutes="0"></button><button data-outlook-minutes="60"></button><button data-outlook-minutes="180"></button>
-      <dialog><button data-forecast-time="${iso(200)}"></button></dialog>`;
+      <dialog><div id="forecast-warning"><strong id="forecast-warning-title"></strong><p id="forecast-warning-detail"></p>
+        <span id="forecast-warning-checked"></span><a id="forecast-warning-link"></a></div><div id="forecast-chart"></div></dialog>`;
     document.querySelector<HTMLImageElement>('img')!.decode = vi.fn().mockResolvedValue(undefined);
-    document.querySelector('dialog')!.close = vi.fn();
     controller = installCrossingOutlook();
     controller.setData(fixture());
   });
@@ -229,11 +249,82 @@ describe('forecast overlay controls', () => {
     expect(state().textContent).toBe('Likely Passable');
     expect(document.querySelector('img')!.decode).toHaveBeenCalledTimes(1);
   });
-  it('selects an explicit forecast row and closes its dialog', () => {
-    document.querySelector<HTMLButtonElement>('[data-forecast-time]')!.click();
-    expect(state().textContent).toBe('Likely Unpassable');
-    expect(document.querySelector('dialog')!.close).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('[data-outlook-minutes="0"]')!.getAttribute('aria-pressed')).toBe('false');
+  it('shows the labelled risk guides and advances the chart window with the clock', () => {
+    const chart = document.getElementById('forecast-chart')!;
+    expect(chart.querySelectorAll('.forecast-guide')).toHaveLength(3);
+    expect(chart.querySelector('svg')?.getAttribute('aria-label')).toContain('Now, Likely Passable.');
+    expect(chart.querySelectorAll('svg')).toHaveLength(1);
+    const path = (series: string) => chart.querySelector(`svg path.forecast-series-${series}`)!.getAttribute('d');
+    expect(path('score')).toContain('M27.778,15.000');
+    expect(path('river')).toContain('M0.000,70.000');
+    expect(path('tide')).toContain('M0.000,70.000');
+    const readings = () => chart.querySelector('output')?.textContent;
+    expect(readings()).toBe('River 0.80 m · Tide -1.20 mAOD');
+    const time = chart.querySelector('select')!;
+    time.selectedIndex = 1;
+    time.dispatchEvent(new Event('change'));
+    expect(readings()).toBe('River 1.10 m · Tide 2.20 mAOD');
+    const end = () => chart.querySelector<HTMLTimeElement>('time:last-child')?.dateTime;
+    expect(end()).toBe(iso(720));
+    vi.advanceTimersByTime(60_000);
+    expect(end()).toBe(iso(721));
+    expect(chart.querySelector('select')?.value).toBe(String(Date.parse(iso(20))));
+    vi.advanceTimersByTime(120 * 60_000);
+    expect(chart.textContent).toBe('Forecast readings are out of date.');
+  });
+  it('keeps the model plotted but applies current flood alert advice at future hours', () => {
+    const chart = document.getElementById('forecast-chart')!;
+    const path = chart.querySelector('.forecast-series-score.forecast-line')?.getAttribute('d');
+    const data = fixture();
+    const warning = {
+      ...warningFixture(now, 3), areaId: '102WABF21', areaName: 'River Ewenny and Vale of Glamorgan west',
+      scope: 'catchment', sourceUrl: 'https://flood-warning.naturalresources.wales/Detail/102WABF21',
+    };
+    data.monitoring!.floodWarnings = { status: 'available', attemptedAt: iso(0), checkedAt: iso(0), warnings: [warning] };
+    controller.setData(data);
+    expect(document.getElementById('forecast-warning-title')?.textContent).toBe('NRW Flood Alert');
+    expect(document.getElementById('forecast-warning-link')?.getAttribute('href')).toBe(warning.sourceUrl);
+    expect(chart.querySelector('.forecast-series-score.forecast-line')?.getAttribute('d')).toBe(path);
+    expect(chart.querySelector('.forecast-advice-guide')?.getAttribute('class')).toContain('state-caution');
+    expect(chart.textContent).toContain('Lower model risk');
+    expect(chart.textContent).not.toContain('Likely passable');
+    const time = chart.querySelector('select')!;
+    time.selectedIndex = 1;
+    time.dispatchEvent(new Event('change'));
+    expect(chart.querySelector('.forecast-reading-advice')?.textContent).toBe('Caution while alert in force');
+    time.selectedIndex = 3;
+    time.dispatchEvent(new Event('change'));
+    expect(chart.querySelector('.forecast-reading-advice')?.textContent).toBe('Likely Unpassable');
+    data.monitoring!.floodWarnings = { status: 'available', attemptedAt: iso(1), checkedAt: iso(1), warnings: [] };
+    controller.setData(data);
+    expect(chart.querySelector('.forecast-advice-guide')).toBeNull();
+    expect(chart.textContent).toContain('Likely passable');
+  });
+
+  it.each([1, 2] as const)('keeps Do not cross advice for severity %i during a monitoring outage', severity => {
+    const data = fixture();
+    data.monitoring!.floodWarnings = {
+      status: 'unavailable', attemptedAt: iso(0), reason: 'timeout',
+      lastKnown: { checkedAt: iso(-2), warnings: [warningFixture(now, severity)] },
+    };
+    controller.setData(data);
+    expect(document.getElementById('forecast-warning-title')?.textContent).toMatch(/^Last known:/);
+    expect(document.getElementById('forecast-warning-detail')?.textContent).toContain('Do not attempt the crossing.');
+    expect(document.querySelector('.forecast-reading-advice')?.textContent).toBe('Do not cross');
+    expect(document.querySelector('.forecast-advice-guide')?.getAttribute('class')).toContain('state-bad');
+    delete data.forecast;
+    controller.setData(data);
+    expect(document.getElementById('forecast-chart')?.textContent).toBe('Forecast unavailable.');
+    expect(document.getElementById('forecast-warning-detail')?.textContent).toContain('Do not attempt the crossing.');
+  });
+
+  it('shows uncertainty without favourable guidance when NRW status cannot be verified', () => {
+    const data = fixture();
+    data.monitoringUpdateFailed = true;
+    controller.setData(data);
+    expect(document.getElementById('forecast-warning-title')?.textContent).toBe('NRW warning status unavailable');
+    expect(document.querySelector('.forecast-chart')?.getAttribute('data-model-only')).toBe('true');
+    expect(document.querySelector('.forecast-reading-advice')?.textContent).toBe('Warning status unverified');
   });
   it('explains the selected future hour rather than repeating the current cause', () => {
     const data = fixture();

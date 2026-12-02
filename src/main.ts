@@ -5,7 +5,6 @@ import { installCrossingOutlook, type OutlookData } from './lib/crossing-outlook
 import { installNavigation } from './lib/navigation';
 import { installHistoryLoader } from './lib/history-loader';
 import { installCommunityReports } from './lib/community-reports';
-import type { ForecastPayload } from './lib/types';
 import { dataEndpoint, loadData } from './lib/data-source';
 import { installSceneTiles } from './lib/scene-tiles';
 import { installLevelHistory } from './lib/level-history';
@@ -15,54 +14,6 @@ const snapshotEndpoint = import.meta.env.DEV ? '/data/snapshot.json' : dataEndpo
 const historyEndpoint = import.meta.env.DEV ? '/data/levels.json'
   : new URL('/data/levels.json', snapshotEndpoint).href;
 const disposeLevelHistory = installLevelHistory(historyEndpoint);
-
-const forecastClock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/London', weekday: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
-});
-
-function renderForecast(payload?: ForecastPayload): void {
-  const timeline = document.getElementById('forecast-timeline');
-  const summary = document.getElementById('forecast-summary');
-  if (!timeline || !summary) return;
-  const hours = (payload?.hours ?? []).filter(hour => Date.parse(hour.timestamp) >= Date.now());
-  timeline.replaceChildren(...hours.map(hour => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'timeline-item';
-    button.dataset.forecastTime = hour.timestamp;
-    button.setAttribute('aria-pressed', 'false');
-    const time = document.createElement('span');
-    time.className = 'forecast-time';
-    time.textContent = forecastClock.format(new Date(hour.timestamp));
-    const state = document.createElement('p');
-    state.textContent = hour.state;
-    const values = document.createElement('p');
-    values.className = 'muted';
-    values.textContent = 'River ' + hour.projectedRiverLevelM.toFixed(2) + ' m · Tide ' + hour.projectedTideLevelMAOD.toFixed(2) + ' mAOD';
-    const rain = document.createElement('p');
-    rain.className = 'muted';
-    rain.textContent = 'Rain ' + hour.rainfallMm.toFixed(1) + ' mm (' + hour.precipitationProbabilityPct + '%)';
-    button.append(time, state, values, rain);
-    return button;
-  }));
-  const highest = hours.reduce<(typeof hours)[number] | undefined>((best, hour) => !best || hour.riskScore > best.riskScore ? hour : best, undefined);
-  const cards = [
-    ['Highest predicted risk', highest ? forecastClock.format(new Date(highest.timestamp)) + ' · ' + highest.state : 'Unavailable'],
-    ['Likely Unpassable hours', String(hours.filter(hour => hour.state === 'Likely Unpassable').length)],
-    ['Caution hours', String(hours.filter(hour => hour.state === 'Caution').length)],
-    ['Likely Passable hours', String(hours.filter(hour => hour.state === 'Likely Passable').length)],
-  ];
-  summary.replaceChildren(...cards.map(([name, value]) => {
-    const card = document.createElement('article');
-    card.className = 'card';
-    const title = document.createElement('h3');
-    title.textContent = name;
-    const content = document.createElement('p');
-    content.textContent = value;
-    card.append(title, content);
-    return card;
-  }));
-}
 
 const disposeNavigation = installNavigation();
 const disposeHistory = installHistoryLoader();
@@ -99,7 +50,6 @@ async function refreshData(): Promise<void> {
     if (monitoringValid && monitoring.status === 'fulfilled') data.monitoring = monitoring.value;
     data.monitoringUpdateFailed = !monitoringValid;
     data.updateFailed = Object.values(results).some(result => result.status === 'rejected') || !monitoringValid;
-    renderForecast(data.forecast);
     outlook.setData(data);
   } catch {
     if (!disposed) outlook.setData({ ...data, updateFailed: true, monitoringUpdateFailed: true });

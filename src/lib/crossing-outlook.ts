@@ -3,6 +3,7 @@ import { tideSummary } from './tide-timing';
 import { renderLevelGraphs } from './level-graphs';
 import { localGaugeStatus } from './local-monitoring';
 import { applyWarningAdvice, floodWarningSummary, renderFloodWarnings, retainWarningState } from './flood-warnings';
+import { forecastWindow, renderForecastChart } from './forecast-chart';
 
 export type OutlookData = { live?: LivePayload; forecast?: ForecastPayload; config?: ConfigPayload; monitoring?: MonitoringPayload; loaded?: boolean; updateFailed?: boolean; monitoringUpdateFailed?: boolean };
 export type OutlookSelection = number | string;
@@ -24,6 +25,12 @@ export function readingAge(live: LivePayload, now = Date.now()): number {
   return Math.ceil(Math.max(0, (now - observed) / minute, stored + Math.max(0, (now - generated) / minute)));
 }
 
+function freshForecast(forecast: ForecastPayload | undefined, now: number, staleAfter: number): forecast is ForecastPayload {
+  if (!forecast) return false;
+  const generated = Date.parse(forecast.generatedAt);
+  return Number.isFinite(generated) && now - generated <= staleAfter * minute && generated <= now + 10 * minute;
+}
+
 /** A future button must select a nearby future prediction, never a past row. */
 export function selectOutlook(data: OutlookData, selection: OutlookSelection = 0, now = Date.now()): Outlook {
   const live = data.live;
@@ -41,8 +48,7 @@ export function selectOutlook(data: OutlookData, selection: OutlookSelection = 0
     at = now;
   } else {
     const forecast = data.forecast;
-    const generated = Date.parse(forecast?.generatedAt ?? '');
-    if (!forecast || !Number.isFinite(generated) || now - generated > staleAfter * minute || generated > now + 10 * minute) {
+    if (!freshForecast(forecast, now, staleAfter)) {
       return unavailable('Forecast unavailable', 'The current readings remain available under Now.');
     }
     const target = typeof selection === 'number' ? now + selection * minute : Date.parse(selection);
@@ -100,12 +106,13 @@ export function getSceneCrossingVisual() { return activeVisual; }
 export function installCrossingOutlook() {
   let data: OutlookData = {};
   let warningData: MonitoringPayload['floodWarnings'] | undefined;
-  let selection: OutlookSelection = 0;
+  let selection = 0;
   let disposed = false;
   let timer: number | undefined;
   const hero = document.querySelector<HTMLElement>('.hero-art');
   const river = document.querySelector<HTMLImageElement>('#river-high');
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-outlook-minutes]'));
+  const chart = document.getElementById('forecast-chart');
   const text = (id: string, value: string) => { const node = document.getElementById(id); if (node) node.textContent = value; };
   function label(id: string, value: string, state?: StateLabel): void {
     const node = document.getElementById(id);
@@ -160,6 +167,24 @@ export function installCrossingOutlook() {
     const current = selectOutlook(data, 0, now);
     warningData = retainWarningState(data.monitoring?.floodWarnings, warningData, now);
     const warning = floodWarningSummary(warningData, now, data.monitoringUpdateFailed);
+    if (chart) {
+      const thresholds = data.config?.stateThresholds;
+      const staleAfter = data.config?.freshness.staleAfterMinutes ?? 120;
+      const window = current.available && freshForecast(data.forecast, now, staleAfter)
+        ? forecastWindow(data.forecast.hours, now, {
+          score: current.score, state: current.state,
+          river: current.components?.river, tide: current.components?.tide,
+          riverLevel: current.river, tideLevel: current.tide,
+        })
+        : undefined;
+      if (window && thresholds && finite(thresholds.likelyPassableMax) && finite(thresholds.cautionMax)
+        && 0 < thresholds.likelyPassableMax && thresholds.likelyPassableMax < thresholds.cautionMax && thresholds.cautionMax < 1) {
+        renderForecastChart(chart, now, window, thresholds, data.live?.sourceStations ?? [], warning);
+      } else {
+        chart.textContent = !data.loaded ? 'Loading forecast…' : !current.available && current.stale
+          ? 'Forecast readings are out of date.' : 'Forecast unavailable.';
+      }
+    }
     const advice = applyWarningAdvice(outlook, warning);
     const currentAdvice = applyWarningAdvice(current, warning);
     renderFloodWarnings(warning);
@@ -167,7 +192,7 @@ export function installCrossingOutlook() {
     label('outlook-state', advice?.state ?? outlook.state, advice?.style ?? (outlook.available ? outlook.state : undefined));
     text('outlook-description', advice?.detail ?? (outlook.available ? crossingReason(outlook.components, data.config?.weights) : outlook.detail));
     text('outlook-model-result', advice ? `Model estimate: ${outlook.state}. NRW advice takes priority.` : 'Estimate uses Bridgend and regional tide readings.');
-    text('outlook-horizon', selection === 0 ? 'Now' : outlook.available ? clock.format(outlook.at) : typeof selection === 'number' ? `+${selection / 60} hours` : 'Selected time');
+    text('outlook-horizon', selection === 0 ? 'Now' : outlook.available ? clock.format(outlook.at) : `+${selection / 60} hours`);
     const generated = Date.parse(data.live?.generatedAt ?? '');
     text('outlook-as-of', data.updateFailed ? 'Data update delayed.' : '');
     if (hero) {
@@ -180,10 +205,6 @@ export function installCrossingOutlook() {
       const minutes = Number(button.dataset.outlookMinutes);
       button.setAttribute('aria-pressed', String(selection === minutes));
       button.disabled = minutes !== 0 && !selectOutlook(data, minutes, now).available;
-    });
-    document.querySelectorAll<HTMLButtonElement>('[data-forecast-time]').forEach(button => {
-      button.disabled = !selectOutlook(data, button.dataset.forecastTime!, now).available;
-      button.setAttribute('aria-pressed', String(selection === button.dataset.forecastTime));
     });
     label('live-state', currentAdvice?.state ?? current.state, currentAdvice?.style ?? (current.available ? current.state : undefined));
     text('live-reason', currentAdvice?.detail ?? (current.available ? crossingReason(current.components, data.config?.weights) : current.detail));
@@ -219,11 +240,10 @@ export function installCrossingOutlook() {
     timer = window.setTimeout(sync, minute - Date.now() % minute);
   }
   function click(event: Event): void {
-    const button = (event.target as Element).closest<HTMLButtonElement>('[data-outlook-minutes], [data-forecast-time]');
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-outlook-minutes]');
     if (!button || button.disabled) return;
-    selection = button.dataset.forecastTime ?? Number(button.dataset.outlookMinutes);
+    selection = Number(button.dataset.outlookMinutes);
     render();
-    button.closest<HTMLDialogElement>('dialog')?.close();
   }
   document.addEventListener('click', click);
   document.addEventListener('visibilitychange', sync);
