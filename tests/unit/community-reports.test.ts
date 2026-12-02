@@ -46,6 +46,7 @@ afterEach(() => {
 
 it('requires a deliberate choice and bot verification, including tapping the middle position', async () => {
   await start();
+  expect(status().textContent).toBe('');
   expect(button().disabled).toBe(true);
   expect(window.turnstile!.render).not.toHaveBeenCalled();
   slider().click();
@@ -129,6 +130,10 @@ it('shows unavailable for stale summaries instead of zero', async () => {
   expect(document.getElementById('community-count')!.textContent).toContain('unavailable');
   expect(button().disabled).toBe(true);
   expect(document.getElementById('community-summary')!.hidden).toBe(true);
+  expect(status().textContent).toContain('temporarily unavailable');
+  fetcher.mockImplementation(async () => Response.json(summary()));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(status().textContent).toBe('');
 });
 
 it('handles cooldown and verification failures with accessible retry feedback', async () => {

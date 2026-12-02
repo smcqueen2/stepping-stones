@@ -188,8 +188,8 @@ export function installCommunityReports({ endpoint: configuredEndpoint = import.
       const value = parseReportSummary(await response.json());
       if (disposed || controller.signal.aborted || summaryRequest !== controller) return;
       if (widgetId && widgetKey !== value.siteKey) { window.turnstile?.remove(widgetId); widgetId = undefined; token = ''; }
+      if (!summary && !chosen && !sending) status!.textContent = '';
       summary = value; renderSummary();
-      if (!chosen && !sending) status!.textContent = 'Choose the conditions you can see, then submit.';
       updateButton();
       if (dialog!.open && !widgetId) void verify();
     } catch { if (!disposed && summaryRequest === controller) unavailable(); }
