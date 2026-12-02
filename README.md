@@ -68,7 +68,7 @@ The generator makes one additional bounded marine request; failure omits timing 
 
 ## Castle and valley history
 
-Open **History** in the main navigation. The timeline follows fifteen milestones through the castle, Ewenni Priory, Merthyr Mawr and the stepping-stone crossing, using the archived Living landscape design as its starting point. [Published History page](https://smcqueen2.github.io/stepping-stones/#history)
+Open **History** in the main navigation. The timeline follows fifteen milestones through the castle, Ewenni Priory, Merthyr Mawr and the stepping-stone crossing, using the archived Living landscape design as its starting point. [Published History page](https://ogmore-stepping-stones.github.io/#history)
 
 All fifteen chapters appear on one continuous page with normal document scrolling. Each painting has a watercolour caption and expandable context, date qualifications and source links. The fixed timeline highlights the current chapter and fills as you scroll. Its dates are jump controls. Arrow keys, Home and End move keyboard focus through them, and Enter or Space opens the chapter. Jumps focus the chapter heading and use instant movement for reduced motion. Passive scrolling leaves keyboard focus alone.
 
