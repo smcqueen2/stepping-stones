@@ -49,9 +49,9 @@ The five area IDs are listed in Readings. Wider catchment and coastal alerts giv
 - Fresh Flood Warning / Severe Flood Warning: main advice becomes **Do not cross**, with distinct severe-warning styling/text. This works even if the environmental model is missing.
 - Flood Alert: advice is at least **Caution**; it never lowers an existing higher-risk model result.
 - A successful, valid, recent complete feed with no active relevant features: show **No active NRW warnings** for the monitored areas. This is not an all-clear for the stones.
-- Severity 4 is a withdrawal, not a higher active severity. A fresh withdrawal can clear the previous escalation, while remaining available as source history.
+- A verified withdrawal (severity 4) ends the escalation. The site shows the clearance and its timestamp for up to 24 hours from NRW’s severity-change time. Active warnings take priority, and a newer message or successful check does not restart the history window.
 - Missing key, authentication/rate-limit/server errors, timeout, malformed/partial feed, unknown relevant severity or unverifiable dates: **status unavailable**, never “no warnings”.
-- A last-known active warning remains visible as **last known / current status unverified** through an outage or expiry; its precautionary advice is retained until a newer valid response clears it. An older deployment/cache cannot erase a newer warning already seen by the tab.
+- During an outage, a last-known active warning is named for up to 24 hours from the last successful check. The site then shows **NRW warning status unavailable** and keeps the precautionary advice until a newer valid response clears it. An older deployment or cached response cannot erase a newer warning already seen by the tab.
 
 The forecast chart shows the current NRW notice, including its time and source. During an alert or warning the model line becomes neutral, with the minimum precaution shown as a separate dotted guide. The selected forecast hour uses the same warning advice as the landing page. When the warning status is unavailable, the chart labels low scores as lower model risk. Treat current advice as applicable while the alert or warning is in force and check NRW for updates.
 
@@ -68,6 +68,14 @@ The monitoring Worker refreshes the local station measurements and NRW warnings 
 Each Worker keeps its own timestamps in KV. If a job fails to publish, its previous snapshot ages normally while the other job can still publish. If the NRW request fails, the monitoring payload marks warnings unavailable and carries forward any last successful status with its original check time.
 
 The Workers refresh every 15 minutes. The browser requests the snapshot every 15 visible minutes and ages statuses every minute. Historical readings expire using their own observation times.
+
+## Alert periods on the river charts
+
+All five Keepers Lodge chart ranges shade recorded NRW Flood Alert, Flood Warning and Severe Flood Warning periods for Ogmore Castle, Ewenny Village, the Ewenny catchment and the Llynfi/Ogmore catchment. The chart inspector shows matching areas and severities with the observed reading. The month and year ranges compare against the full six-hour or daily reading interval. The regional Newport tide graph and crossing model are independent of these annotations.
+
+The chart starts with [verified pairs of issue and clearance times](../data/nrw-warning-history.json) from the public area histories checked on 3 December 2026. The area links are in the table above. NRW limits those histories to ten status updates per area. October timestamps were converted from British Summer Time where applicable. The backfill is partial. Contains Natural Resources Wales information © Natural Resources Wales and Database Right. See [NRW's historical dataset listing](https://datamap.gov.wales/documents/2644).
+
+The monitoring Worker saves further confirmed periods with its existing KV write and publishes them as optional `monitoring.warningPeriods` entries in the snapshot. Periods are kept for 366 days, up to the latest 512. When a check fails or a warning disappears without a confirmed matching transition, the archived band stops at the last verified check. A later report of the same phase can confirm a longer period. The displayed bands are a partial historical record and areas with no shading may still have had alerts. The separate 24-hour rule applies only to the current warning banner.
 
 ## NRW key setup and rotation
 

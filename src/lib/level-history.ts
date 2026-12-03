@@ -1,4 +1,5 @@
 import { levelLine, levelScale, renderLevelChart } from './level-graphs';
+import type { ChartWarningPeriod } from './level-warning-periods';
 import type { LevelPoint } from './types';
 import riverReference from '../data/river-reference.json';
 
@@ -110,8 +111,9 @@ function message(host: HTMLElement, text: string, station?: Gauge) {
   }
 }
 
-export function installLevelHistory(endpoint: string | undefined, fetcher = fetch): () => void {
-  if (!endpoint) return () => {};
+export function installLevelHistory(endpoint: string, fetcher = fetch) {
+  let warningPeriods: ChartWarningPeriod[] | undefined;
+  let redrawRiver: (() => void) | undefined;
   const baseUrl = new URL(endpoint, window.location.href);
   const disposers = (['river', 'tide'] as const).map(gauge => {
     const controls = document.querySelector<HTMLElement>(`[data-level-history="${gauge}"]`);
@@ -128,6 +130,7 @@ export function installLevelHistory(endpoint: string | undefined, fetcher = fetc
       if (pending && button.getAttribute('aria-pressed') === 'true') return;
       pending?.abort();
       pending = undefined;
+      if (gauge === 'river') redrawRiver = undefined;
       buttons.forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
       recent.hidden = range !== '12h';
       history.hidden = range === '12h';
@@ -149,7 +152,9 @@ export function installLevelHistory(endpoint: string | undefined, fetcher = fetc
           message(history, 'No usable readings for this period.', gauge);
           return;
         }
-        renderLevelChart(history, chart.chart, chart);
+        const draw = () => renderLevelChart(history, chart.chart, { ...chart, warningPeriods });
+        draw();
+        if (gauge === 'river') redrawRiver = draw;
       } catch {
         if (pending === controller) message(history, 'Couldn’t load this period. Select it again to retry.', gauge);
       } finally {
@@ -168,5 +173,14 @@ export function installLevelHistory(endpoint: string | undefined, fetcher = fetc
       pending = undefined;
     };
   });
-  return () => disposers.forEach(dispose => dispose?.());
+  return {
+    setWarningPeriods(periods: ChartWarningPeriod[]) {
+      warningPeriods = periods;
+      redrawRiver?.();
+    },
+    dispose() {
+      disposers.forEach(dispose => dispose?.());
+      redrawRiver = undefined;
+    },
+  };
 }

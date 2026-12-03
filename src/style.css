@@ -170,6 +170,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .level-graph svg { display: block; width: 100%; height: 54px; overflow: visible; }
 .level-graph[data-reference='all-year'] svg { height: 76px; }
 .level-graph-plot { position: relative; }
+.level-graph-warning-band { fill: var(--period-colour, var(--warn)); fill-opacity: .16; }
+.level-graph-warning-tick { stroke: var(--period-colour, var(--warn)); stroke-width: 2; }
+.level-graph :is([data-severity="1"], [data-severity="2"]) { --period-colour: var(--bad); }
+.level-graph-warning-band[data-severity="1"] { fill-opacity: .27; }
+.level-graph-warning-band[data-severity="2"] { fill-opacity: .21; }
+.level-graph-warning-key { display: block; margin-top: 4px; }
+.level-graph-selected-warnings { color: var(--ink); margin-top: 3px; }
 .level-graph-reference { stroke: var(--reference-low); stroke-width: 1; stroke-dasharray: 4 4; opacity: .8; }
 .level-graph-reference-high { stroke: var(--reference-high); }
 .level-graph-reference-label { position: absolute; left: 2px; padding-inline: 2px; border-radius: 2px; color: var(--muted); background: var(--card); font-size: 10px; line-height: 12px; pointer-events: none; white-space: nowrap; }

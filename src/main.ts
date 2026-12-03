@@ -8,12 +8,13 @@ import { installCommunityReports } from './lib/community-reports';
 import { dataEndpoint, loadData } from './lib/data-source';
 import { installSceneTiles } from './lib/scene-tiles';
 import { installLevelHistory } from './lib/level-history';
+import { chartWarningPeriods } from './lib/level-warning-periods';
 
 const disposeTiles = installSceneTiles();
 const snapshotEndpoint = import.meta.env.DEV ? '/data/snapshot.json' : dataEndpoint(import.meta.env.VITE_DATA_ENDPOINT);
 const historyEndpoint = import.meta.env.DEV ? '/data/levels.json'
   : new URL('/data/levels.json', snapshotEndpoint).href;
-const disposeLevelHistory = installLevelHistory(historyEndpoint);
+const levelHistory = installLevelHistory(historyEndpoint);
 
 const disposeNavigation = installNavigation();
 const disposeHistory = installHistoryLoader();
@@ -22,7 +23,9 @@ const disposeLighting = installSceneLighting();
 const disposeWeather = installSceneWeather();
 const outlook = installCrossingOutlook();
 const refreshInterval = 15 * 60_000;
-let data: OutlookData = {};
+const initialWarningPeriods = chartWarningPeriods();
+let data: OutlookData = { warningPeriods: initialWarningPeriods };
+levelHistory.setWarningPeriods(initialWarningPeriods);
 let lastAttempt = 0;
 let dataTimer: number | undefined;
 let requestTimeout: number | undefined;
@@ -47,7 +50,12 @@ async function refreshData(): Promise<void> {
     if (config.status === 'fulfilled' && typeof config.value?.freshness?.staleAfterMinutes === 'number') data.config = config.value;
     const monitoringValid = monitoring.status === 'fulfilled' && monitoring.value?.schemaVersion === 1
       && monitoring.value?.gauges && monitoring.value?.floodWarnings;
-    if (monitoringValid && monitoring.status === 'fulfilled') data.monitoring = monitoring.value;
+    if (monitoringValid && monitoring.status === 'fulfilled') {
+      data.monitoring = monitoring.value;
+      const periods = chartWarningPeriods(monitoring.value.warningPeriods);
+      data.warningPeriods = periods;
+      levelHistory.setWarningPeriods(periods);
+    }
     data.monitoringUpdateFailed = !monitoringValid;
     data.updateFailed = Object.values(results).some(result => result.status === 'rejected') || !monitoringValid;
     outlook.setData(data);
@@ -129,7 +137,7 @@ import.meta.hot?.dispose(() => {
   document.removeEventListener('visibilitychange', syncData);
   disposeNavigation();
   disposeTiles();
-  disposeLevelHistory();
+  levelHistory.dispose();
   disposeHistory();
   disposeReports();
   outlook.dispose();

@@ -5,7 +5,11 @@ import type { FloodWarnings } from '../../src/lib/types';
 
 const now = Date.parse('2026-11-07T12:00:00Z');
 const iso = (minutes: number) => new Date(now + minutes * 60000).toISOString();
-const payload = (severity?: 1 | 2 | 3 | 4): FloodWarnings => ({ status: 'available', attemptedAt: iso(-5), checkedAt: iso(-5), warnings: severity ? [warningFixture(now, severity)] : [] });
+const payload = (severity?: 1 | 2 | 3 | 4): FloodWarnings => {
+  const warnings = severity ? [warningFixture(now, severity)] : [];
+  if (severity === 4) warnings[0].severityChangedAt = iso(-15);
+  return { status: 'available', attemptedAt: iso(-5), checkedAt: iso(-5), warnings };
+};
 
 it.each([undefined, 1, 2, 3, 4] as const)('presents verified severity %s without converting absence into a safety guarantee', severity => {
   const result = floodWarningSummary(payload(severity), now);
@@ -24,6 +28,47 @@ it('uses the highest active severity while keeping withdrawals out of the rankin
   expect(result.advice).toBe('Caution'); expect(result.detail).toContain('wider area');
   expect(applyWarningAdvice({ available: true, state: 'Likely Unpassable' }, result)).toBeUndefined();
   expect(applyWarningAdvice({ available: false, state: 'Data unavailable' }, result)?.state).toBe('Caution');
+});
+
+it('shows a confirmed clearance for 24 hours from the severity change, even when check and message times move', () => {
+  const data = payload(4);
+  if (data.status !== 'available') throw new Error('fixture');
+  const boundary = Date.parse(data.warnings[0].severityChangedAt) + 24 * 60 * 60000;
+  const recent = new Date(boundary - 5 * 60000).toISOString();
+  data.checkedAt = recent;
+  data.warnings[0].updatedAt = recent;
+  const before = floodWarningSummary(data, boundary - 1);
+  expect(before).toMatchObject({ verified: true, headline: 'NRW warning no longer in force', tone: 'quiet' });
+  expect(before.detail).toContain('Cleared');
+  expect(before.warnings).toHaveLength(1);
+  expect(before.advice).toBeUndefined();
+  expect(floodWarningSummary(data, boundary)).toMatchObject({
+    verified: true, headline: 'No active NRW warnings', warnings: [],
+  });
+});
+
+it('replaces an expired last-known alert with an unverified status and retains precautionary advice', () => {
+  const old = payload(3);
+  if (old.status !== 'available') throw new Error('fixture');
+  const boundary = Date.parse(old.checkedAt) + 24 * 60 * 60000;
+  const data: FloodWarnings = { status: 'unavailable', attemptedAt: new Date(boundary).toISOString(),
+    reason: 'invalid-response', lastKnown: old };
+  expect(floodWarningSummary(data, boundary - 1).headline).toBe('Last known: NRW Flood Alert');
+  const expired = floodWarningSummary(data, boundary);
+  expect(expired).toMatchObject({ verified: false, headline: 'NRW warning status unavailable', warnings: [], tone: 'unknown', advice: 'Caution' });
+  expect(expired.adviceDetail).not.toContain('last reported');
+  expect(applyWarningAdvice({ available: true, state: 'Likely Passable' }, expired)?.state).toBe('Caution');
+  expect(floodWarningSummary({ ...old, checkedAt: new Date(boundary).toISOString() }, boundary))
+    .toMatchObject({ verified: true, headline: 'NRW Flood Alert' });
+});
+
+it('keeps a prior alert unverified if an apparent withdrawal is dated in the future', () => {
+  const withdrawn = payload(4);
+  if (withdrawn.status !== 'available') throw new Error('fixture');
+  withdrawn.checkedAt = iso(0);
+  withdrawn.warnings[0].severityChangedAt = iso(2);
+  const result = floodWarningSummary(retainWarningState(withdrawn, payload(3), now), now);
+  expect(result).toMatchObject({ verified: false, headline: 'Last known: NRW Flood Alert' });
 });
 
 it('shows caution for an active NRW flood alert with unknown tidal status', () => {

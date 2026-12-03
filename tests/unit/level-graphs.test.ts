@@ -214,6 +214,20 @@ describe('level graph rendering', () => {
     expect(document.querySelector('#river-level-graph .level-graph-source')!.textContent).toContain('all year');
     expect(river.value).toBe(.27);
   });
+  it('clips warning bands to the river chart domain and updates the accessible reading across clearance', () => {
+    const period = { areaId: '102WABF21', areaName: 'Ewenny catchment', severity: 3 as const,
+      from: Date.parse(iso(-800)), to: Date.parse(iso(-15)) };
+    renderLevelGraphs(live(), true, false, now, 120, false, monitoringFixture(now).gauges.ewenny, [period]);
+    const band = document.querySelector('#river-level-graph .level-graph-warning-band')!;
+    expect(band.getAttribute('x')).toBe('4');
+    expect(Number(band.getAttribute('width'))).toBeCloseTo(188);
+    expect(document.querySelector('#tide-level-graph .level-graph-warning-band')).toBeNull();
+    const inspector = document.querySelector('#river-level-graph .level-graph-inspector')!;
+    expect(inspector.getAttribute('aria-valuetext')).not.toContain('Flood Alert');
+    inspector.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    expect(inspector.getAttribute('aria-valuetext')).toContain('0.260 metres at the gauge. Recorded at this time. Flood Alert · Ewenny catchment.');
+    expect(document.querySelector('#river-level-graph .level-graph-selected-warnings')!.textContent).toContain('Ewenny catchment');
+  });
   it('clears references on stale local readings and does not lend them to the old model station', () => {
     const river = monitoringFixture(now).gauges.ewenny;
     renderLevelGraphs(live(), true, false, now, 120, false, river);

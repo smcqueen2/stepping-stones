@@ -1,6 +1,7 @@
 import type { LivePayload, LocalGauge } from './types';
 import { localGaugeStatus } from './local-monitoring';
 import { bindChartInspector } from './chart-inspector';
+import { warningPeriodLabels, type ChartWarningPeriod } from './level-warning-periods';
 import riverReference from '../data/river-reference.json';
 
 const ns = 'http://www.w3.org/2000/svg';
@@ -65,7 +66,8 @@ export function levelLine(points: unknown, from: number, to: number, minimumRang
     reference: scale.reference };
 }
 
-export function renderLevelGraphs(live: LivePayload | undefined, fresh: boolean, stale: boolean, now: number, staleAfter = 120, loading = !live, localRiver?: LocalGauge | null) {
+export function renderLevelGraphs(live: LivePayload | undefined, fresh: boolean, stale: boolean, now: number, staleAfter = 120, loading = !live,
+  localRiver?: LocalGauge | null, warningPeriods?: ChartWarningPeriod[]) {
   for (const role of ['river', 'tide'] as const) {
     const host = document.getElementById(`${role}-level-graph`);
     if (!host) continue;
@@ -95,7 +97,7 @@ export function renderLevelGraphs(live: LivePayload | undefined, fresh: boolean,
     const unit = role === 'river' ? 'metres at the gauge' : 'metres above Ordnance Datum';
     const label = `${role === 'river' ? 'River' : 'Regional tide'} level at ${name}, ${clock.format(from)} to ${clock.format(to)} local time. Observed range ${chart.low.toFixed(3)} to ${chart.high.toFixed(3)} ${unit}. Last reading ${clock.format(chart.latest.at)}. Gaps over 45 minutes are left open. Each graph has its own scale.`;
     const caption = role === 'river' ? 'Past 12h · observed' : `${name.replace(/\s+tide gauge$/i, '')} · regional`;
-    renderLevelChart(host, chart, { from, to, label, caption, format: at => clock.format(at), gauge: role });
+    renderLevelChart(host, chart, { from, to, label, caption, format: at => clock.format(at), gauge: role, warningPeriods });
   }
 }
 
@@ -109,15 +111,18 @@ function readingLine(svg: SVGSVGElement, className: string) {
 }
 
 function levelReadings(inspector: HTMLElement, svg: SVGSVGElement, points: PlotReading[], gauge: Gauge,
-  height: number, initial: number) {
+  height: number, initial: number, periods: ChartWarningPeriod[]) {
   const readout = document.createElement('p');
   readout.className = 'level-graph-readings';
   const start = document.createElement('time');
   const end = points[0].interval ? document.createElement('time') : undefined;
   const value = document.createElement('strong');
+  const warnings = document.createElement('span');
+  warnings.className = 'level-graph-selected-warnings';
+  warnings.hidden = true;
   readout.append(start);
   if (end) readout.append(end);
-  readout.append(value);
+  readout.append(value, warnings);
 
   const crosshair = readingLine(svg, 'level-graph-reading-marker');
   crosshair.setAttribute('y1', '0');
@@ -142,6 +147,11 @@ function levelReadings(inspector: HTMLElement, svg: SVGSVGElement, points: PlotR
     inspector.dataset.pointAt = String(at);
     start.dateTime = new Date(at).toISOString();
     start.textContent = readingClock.format(at);
+    const matches = periods.filter(period => period.to > at && (interval ? period.from < interval.end : period.from <= at));
+    const names = [...new Set(matches.map(period => warningPeriodLabels[period.severity] + ' · ' + period.areaName))];
+    warnings.hidden = names.length === 0;
+    warnings.textContent = names.length && interval ? 'During this interval · ' + names.join(' / ') : names.join(' / ');
+    const warningText = names.length ? (interval ? ' Recorded during this interval. ' : ' Recorded at this time. ') + names.join('. ') + '.' : '';
     const low = reading.toFixed(3);
     if (interval && end && highDot) {
       start.textContent = `From ${start.textContent}`;
@@ -150,10 +160,10 @@ function levelReadings(inspector: HTMLElement, svg: SVGSVGElement, points: PlotR
       moveDot(highDot, x, interval.highY);
       const high = interval.high.toFixed(3);
       value.textContent = `Low ${low} · High ${high} ${unit}`;
-      return `${start.textContent} ${end.textContent}, UK time. Observed low ${low} and high ${high} ${spokenUnit}.`;
+      return `${start.textContent} ${end.textContent}, UK time. Observed low ${low} and high ${high} ${spokenUnit}.${warningText}`;
     }
     value.textContent = `${low} ${unit}`;
-    return `${start.textContent}, UK time. ${low} ${spokenUnit}.`;
+    return `${start.textContent}, UK time. ${low} ${spokenUnit}.${warningText}`;
   }
 
   bindChartInspector(inspector, { count: points.length, width: 200, position: index => points[index].x, initial, read });
@@ -161,8 +171,9 @@ function levelReadings(inspector: HTMLElement, svg: SVGSVGElement, points: PlotR
 }
 
 export function renderLevelChart(host: HTMLElement, chart: LevelChart,
-  { from, to, label, caption, format, gauge }: {
+  { from, to, label, caption, format, gauge, warningPeriods }: {
     from: number; to: number; label: string; caption: string; format: (at: number) => string; gauge: Gauge;
+    warningPeriods?: ChartWarningPeriod[];
   }) {
   host.dataset.available = 'true';
   host.dataset.reference = chart.reference ? 'all-year' : 'none';
@@ -172,7 +183,31 @@ export function renderLevelChart(host: HTMLElement, chart: LevelChart,
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('role', 'img');
   const context = chart.reference ? ` NRW year-round typical low ${chart.reference.low.toFixed(3)} and high ${chart.reference.high.toFixed(3)} metres, checked ${riverReference.checkedOn}. These are not monthly averages or crossing-safety thresholds.` : '';
-  svg.setAttribute('aria-label', label + context);
+  const periods = gauge === 'river' ? (warningPeriods ?? []).filter(period => period.from < to && period.to > from)
+    .sort((a, b) => a.severity - b.severity || a.from - b.from) : [];
+  const warningContext = periods.length ? ' Shading shows recorded NRW alert and warning periods.' : '';
+  svg.setAttribute('aria-label', label + context + warningContext);
+  const x = (at: number) => 4 + (at - from) / (to - from) * 192;
+  // Draw the strongest periods last. A small tick stays visible on long ranges.
+  for (const period of [...periods].reverse()) {
+    const left = x(Math.max(from, period.from));
+    const right = x(Math.min(to, period.to));
+    const band = document.createElementNS(ns, 'rect');
+    band.classList.add('level-graph-warning-band');
+    band.dataset.severity = String(period.severity);
+    band.setAttribute('x', String(left));
+    band.setAttribute('width', String(right - left));
+    band.setAttribute('height', String(height));
+    band.setAttribute('aria-hidden', 'true');
+    svg.append(band);
+    if (right - left < 2) {
+      const tick = readingLine(svg, 'level-graph-warning-tick');
+      const middle = String((left + right) / 2);
+      tick.dataset.severity = String(period.severity);
+      tick.setAttribute('x1', middle); tick.setAttribute('x2', middle);
+      tick.setAttribute('y1', String(height - 7)); tick.setAttribute('y2', String(height));
+    }
+  }
   if (chart.reference) {
     for (const kind of ['high', 'low'] as const) {
       const line = document.createElementNS(ns, 'line');
@@ -228,13 +263,22 @@ export function renderLevelChart(host: HTMLElement, chart: LevelChart,
     sourceLink.title = `Reference levels checked ${riverReference.checkedOn}; not monthly averages or safe-crossing levels.`;
     sourceCaption.append(document.createElement('br'), sourceLink);
   }
+  if (gauge === 'river' && warningPeriods) {
+    const historyNote = document.createElement('span');
+    historyNote.className = 'level-graph-warning-key';
+    historyNote.textContent = periods.length
+      ? 'Shaded periods · NRW alert and warning records (partial)'
+      : 'No periods shown · NRW warning records are partial';
+    historyNote.title = 'Warning history is partial. Unshaded times do not confirm that warnings were absent.';
+    sourceCaption.append(historyNote);
+  }
   const previous = host.querySelector<HTMLElement>('.level-graph-inspector');
   const retainedFocus = document.activeElement === previous;
   // A chart left on the latest observation follows new readings.
   const selectedAt = previous?.getAttribute('aria-valuenow') === previous?.getAttribute('aria-valuemax')
     ? undefined : previous?.dataset.pointAt;
   const index = chart.points.findIndex(point => String(point.at) === selectedAt);
-  const readout = levelReadings(inspector, svg, chart.points, gauge, height, index < 0 ? chart.points.length - 1 : index);
+  const readout = levelReadings(inspector, svg, chart.points, gauge, height, index < 0 ? chart.points.length - 1 : index, periods);
   host.replaceChildren(plot, times, readout, sourceCaption);
   if (retainedFocus) inspector.focus({ preventScroll: true });
 }

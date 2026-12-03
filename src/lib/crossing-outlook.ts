@@ -1,11 +1,13 @@
 import type { ConfigPayload, ForecastPayload, LivePayload, MonitoringPayload, RiskComponents, StateLabel } from './types';
 import { tideSummary } from './tide-timing';
 import { renderLevelGraphs } from './level-graphs';
+import type { ChartWarningPeriod } from './level-warning-periods';
 import { localGaugeStatus } from './local-monitoring';
 import { applyWarningAdvice, floodWarningSummary, renderFloodWarnings, retainWarningState } from './flood-warnings';
 import { forecastWindow, renderForecastChart } from './forecast-chart';
 
-export type OutlookData = { live?: LivePayload; forecast?: ForecastPayload; config?: ConfigPayload; monitoring?: MonitoringPayload; loaded?: boolean; updateFailed?: boolean; monitoringUpdateFailed?: boolean };
+export type OutlookData = { live?: LivePayload; forecast?: ForecastPayload; config?: ConfigPayload; monitoring?: MonitoringPayload;
+  warningPeriods?: ChartWarningPeriod[]; loaded?: boolean; updateFailed?: boolean; monitoringUpdateFailed?: boolean };
 export type OutlookSelection = number | string;
 type Outlook = {
   available: true; score: number; state: StateLabel; at: number; river: number; tide: number; ageMinutes: number; components?: RiskComponents;
@@ -150,7 +152,8 @@ export function installCrossingOutlook() {
     text('tide-glance-high', tide.high);
     text('tide-glance-countdown', tide.countdown);
     text('tide-glance-low', tide.low);
-    renderLevelGraphs(live, fresh, stale, now, data.config?.freshness.staleAfterMinutes ?? 120, !data.loaded, localRiver ?? null);
+    renderLevelGraphs(live, fresh, stale, now, data.config?.freshness.staleAfterMinutes ?? 120, !data.loaded,
+      localRiver ?? null, data.warningPeriods);
     for (const role of ['ewenny', 'downstream'] as const) {
       const gauge = data.monitoring?.gauges?.[role];
       const status = localGaugeStatus(gauge, role, now, data.config?.freshness.staleAfterMinutes ?? 120);

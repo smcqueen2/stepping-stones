@@ -91,6 +91,9 @@ it('publishes a new warning even when the independent model job fails, without r
   const result = await (await serveSnapshot(request(), env)).json();
   expect(result.live).toEqual(old.live); expect(result.forecast).toEqual(old.forecast); expect(result.config).toEqual(old.config);
   expect(result.monitoring.floodWarnings.warnings[0].severity).toBe(2);
+  expect(result.monitoring.warningPeriods).toEqual([{ areaId: '102FWB402A', severity: 2,
+    from: '2026-11-07T08:00:00.000Z', to: now.toISOString() }]);
+  expect(env.SNAPSHOTS.put).toHaveBeenCalledTimes(1);
   expect(result.refreshedAt).toBe(now.toISOString());
 });
 

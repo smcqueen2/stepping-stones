@@ -68,11 +68,18 @@ export interface FloodWarning {
 export interface WarningSnapshot { checkedAt: string; warnings: FloodWarning[] }
 export type FloodWarnings = ({ status: 'available'; attemptedAt: string } & WarningSnapshot)
   | { status: 'unavailable'; attemptedAt: string; reason: string; lastKnown?: WarningSnapshot };
+export interface WarningPeriod {
+  areaId: string;
+  severity: 1 | 2 | 3;
+  from: string;
+  to: string;
+}
 export interface MonitoringPayload {
   schemaVersion: 1;
   generatedAt: string;
   gauges: { ewenny: LocalGauge; downstream: LocalGauge };
   floodWarnings: FloodWarnings;
+  warningPeriods?: WarningPeriod[];
 }
 export interface RecentLevels {
   from: string;

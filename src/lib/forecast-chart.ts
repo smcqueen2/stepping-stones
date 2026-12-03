@@ -110,7 +110,8 @@ function forecastLegend(stations: SourceStation[], warning: WarningSummary) {
     const swatch = document.createElement('span');
     swatch.className = 'forecast-swatch';
     swatch.setAttribute('aria-hidden', 'true');
-    item.append(swatch, warning.verified ? 'NRW advice while in force' : 'Last known NRW advice');
+    item.append(swatch, warning.verified ? 'NRW advice while in force'
+      : warning.highest ? 'Last known NRW advice' : 'Precaution while status is unverified');
     legend.append(item);
   }
   return legend;
@@ -119,7 +120,8 @@ function forecastLegend(stations: SourceStation[], warning: WarningSummary) {
 function forecastAdvice(state: StateLabel, warning: WarningSummary) {
   const advised = applyWarningAdvice({ available: true, state }, warning)?.state ?? state;
   if (warning.advice === 'Caution' && advised === 'Caution') {
-    return warning.verified ? 'Caution while alert in force' : 'Caution · last known alert';
+    return warning.verified ? 'Caution while alert in force'
+      : warning.highest ? 'Caution · last known alert' : 'Caution · NRW status unverified';
   }
   return !warning.verified && advised === 'Likely Passable' ? 'Warning status unverified' : advised;
 }

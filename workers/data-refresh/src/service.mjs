@@ -2,6 +2,7 @@ import config from '../model-config.json' with { type: 'json' };
 import { buildModelData } from '../../../scripts/lib/model-data.mjs';
 import { buildMonitoringData } from '../../../scripts/lib/monitoring-data.mjs';
 import { serveLevelHistory } from './level-history.mjs';
+import { advanceWarningHistory } from './warning-history.mjs';
 
 export const snapshotKey = 'latest:v1';
 export const monitoringKey = 'monitoring:v1';
@@ -34,7 +35,9 @@ export async function refreshMonitoringSnapshot(env, { now = new Date(), monitor
   const previous = await readRecord(env, monitoringKey);
   const result = await monitoring({ key: env.NRW_API_KEY,
     previous: previous?.monitoring.floodWarnings, now });
-  const snapshot = { schemaVersion: 1, refreshedAt: now.toISOString(), monitoring: result };
+  const warningPeriods = advanceWarningHistory(previous?.monitoring.warningPeriods,
+    previous?.monitoring.floodWarnings, result.floodWarnings, now);
+  const snapshot = { schemaVersion: 1, refreshedAt: now.toISOString(), monitoring: { ...result, warningPeriods } };
   await env.SNAPSHOTS.put(monitoringKey, JSON.stringify(snapshot));
   console.log('Data refresh: monitoring fulfilled.');
   return snapshot;

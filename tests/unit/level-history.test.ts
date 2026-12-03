@@ -60,7 +60,7 @@ it('keeps the snapshot chart as the default and discards late results after swit
   const fetcher = vi.fn<typeof fetch>()
     .mockReturnValueOnce(delayed)
     .mockResolvedValueOnce(Response.json(samples(24)));
-  const dispose = installLevelHistory('/data/levels.json', fetcher);
+  const historyControls = installLevelHistory('/data/levels.json', fetcher);
   try {
     const click = (range: string) => document.querySelector<HTMLButtonElement>(`[data-range="${range}"]`)!.click();
     const history = document.getElementById('river-historical-graph')!;
@@ -74,16 +74,33 @@ it('keeps the snapshot chart as the default and discards late results after swit
     const inspector = history.querySelector('.level-graph-inspector')!;
     inspector.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     expect(inspector.getAttribute('aria-valuetext')).toContain('-0.120 metres at the gauge');
+    historyControls.setWarningPeriods([{ areaId: '102WABF21', areaName: 'Ewenny catchment', severity: 3,
+      from: now - hour, to: now - .9 * hour }]);
+    expect(history.querySelector('.level-graph-warning-band')).not.toBeNull();
+    expect(history.querySelector('.level-graph-inspector')!.getAttribute('aria-valuetext')).toContain('Flood Alert · Ewenny catchment');
     finishWeek(Response.json(samples(168)));
     click('12h');
     expect(recent.hidden).toBe(false);
     expect(history.hidden).toBe(true);
     expect(recent.textContent).toBe('Recent graph');
   } finally {
-    dispose();
+    historyControls.dispose();
     document.body.innerHTML = '';
     vi.useRealTimers();
   }
+});
+
+it('keeps a short flood warning visible on the yearly graph and identifies overlap at the bucket level', () => {
+  const chart = historicalChart(samples(8760), '1y', 'river', now)!;
+  const host = document.createElement('div');
+  renderLevelChart(host, chart.chart, { ...chart, warningPeriods: [{
+    areaId: '102FWB108A', areaName: 'Ewenny Village', severity: 2,
+    from: now - hour / 2, to: now - hour / 4,
+  }] });
+  expect(host.querySelector('.level-graph-warning-band')?.getAttribute('data-severity')).toBe('2');
+  expect(host.querySelector('.level-graph-warning-tick')).not.toBeNull();
+  expect(host.querySelector('.level-graph-inspector')?.getAttribute('aria-valuetext')).toContain('Recorded during this interval. Flood Warning · Ewenny Village.');
+  expect(host.querySelector('.level-graph-selected-warnings')?.textContent).toContain('During this interval');
 });
 
 it('streams only allowlisted gauge periods and surfaces upstream failures', async () => {
