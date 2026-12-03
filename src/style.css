@@ -253,8 +253,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .forecast-reading-marker { stroke: var(--ink); stroke-width: 1; opacity: .4; pointer-events: none; }
 .forecast-reading-point { stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-dasharray: none; pointer-events: none; }
 .forecast-reading-point.forecast-series-score { stroke: url(#forecast-risk-colour); }
-.forecast-advice-guide { stroke: currentColor; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
-.forecast-advice-key .forecast-swatch { border-block-start-style: dashed; }
 .forecast-reading-advice { font-weight: 650; }
 .forecast-chart[data-model-only='true'] :is(.forecast-line, .forecast-reading-point).forecast-series-score { stroke: var(--muted); }
 .forecast-chart[data-model-only='true'] .forecast-series-score .forecast-swatch { background: var(--muted); }

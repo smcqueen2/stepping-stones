@@ -289,7 +289,10 @@ describe('forecast overlay controls', () => {
     expect(document.getElementById('forecast-warning-title')?.textContent).toBe('NRW Flood Alert');
     expect(document.getElementById('forecast-warning-link')?.getAttribute('href')).toBe(warning.sourceUrl);
     expect(chart.querySelector('.forecast-series-score.forecast-line')?.getAttribute('d')).toBe(path);
-    expect(chart.querySelector('.forecast-advice-guide')?.getAttribute('class')).toContain('state-caution');
+    expect(chart.querySelector('.forecast-advice-guide')).toBeNull();
+    expect([...chart.querySelectorAll('.forecast-legend li')].map(item => item.textContent))
+      .toEqual(['Model crossing risk', 'River level', 'Regional tide']);
+    expect(chart.querySelectorAll('.forecast-guide')).toHaveLength(3);
     expect(chart.textContent).toContain('Lower model risk');
     expect(chart.textContent).not.toContain('Likely passable');
     const plot = chart.querySelector('.forecast-inspector')!;
@@ -299,7 +302,6 @@ describe('forecast overlay controls', () => {
     expect(chart.querySelector('.forecast-reading-advice')?.textContent).toBe('Likely Unpassable');
     data.monitoring!.floodWarnings = { status: 'available', attemptedAt: iso(1), checkedAt: iso(1), warnings: [] };
     controller.setData(data);
-    expect(chart.querySelector('.forecast-advice-guide')).toBeNull();
     expect(chart.textContent).toContain('Likely passable');
   });
 
@@ -313,7 +315,7 @@ describe('forecast overlay controls', () => {
     expect(document.getElementById('forecast-warning-title')?.textContent).toMatch(/^Last known:/);
     expect(document.getElementById('forecast-warning-detail')?.textContent).toContain('Do not attempt the crossing.');
     expect(document.querySelector('.forecast-reading-advice')?.textContent).toBe('Do not cross');
-    expect(document.querySelector('.forecast-advice-guide')?.getAttribute('class')).toContain('state-bad');
+    expect(document.querySelector('.forecast-advice-guide')).toBeNull();
     delete data.forecast;
     controller.setData(data);
     expect(document.getElementById('forecast-chart')?.textContent).toBe('Forecast unavailable.');

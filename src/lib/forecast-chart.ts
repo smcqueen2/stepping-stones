@@ -90,7 +90,7 @@ function drawSeries(svg: SVGSVGElement, window: ForecastWindow, key: keyof Value
   }
 }
 
-function forecastLegend(stations: SourceStation[], warning: WarningSummary) {
+function forecastLegend(stations: SourceStation[]) {
   const legend = document.createElement('ul');
   legend.className = 'forecast-legend';
   for (const [key, name] of [['score', 'Model crossing risk'], ['river', 'River level'], ['tide', 'Regional tide']] as const) {
@@ -102,16 +102,6 @@ function forecastLegend(stations: SourceStation[], warning: WarningSummary) {
     const source = stations.find(station => station?.role === key)?.stationTitle;
     item.append(swatch, name);
     if (typeof source === 'string') item.title = source;
-    legend.append(item);
-  }
-  if (warning.advice) {
-    const item = document.createElement('li');
-    item.className = `forecast-advice-key ${warning.advice === 'Caution' ? 'state-caution' : 'state-bad'}`;
-    const swatch = document.createElement('span');
-    swatch.className = 'forecast-swatch';
-    swatch.setAttribute('aria-hidden', 'true');
-    item.append(swatch, warning.verified ? 'NRW advice while in force'
-      : warning.highest ? 'Last known NRW advice' : 'Precaution while status is unverified');
     legend.append(item);
   }
   return legend;
@@ -219,13 +209,6 @@ export function renderForecastChart(host: HTMLElement, now: number, window: Fore
   drawSeries(svg, window, 'river', x, y);
   drawSeries(svg, window, 'tide', x, y);
   drawSeries(svg, window, 'score', x, y);
-  if (warning.advice) {
-    const minimum = warning.advice === 'Caution' ? y(passable) : y(caution);
-    svg.append(svgElement('line', {
-      class: `forecast-advice-guide ${warning.advice === 'Caution' ? 'state-caution' : 'state-bad'}`,
-      x1: 0, x2: 100, y1: minimum, y2: minimum, 'vector-effect': 'non-scaling-stroke',
-    }));
-  }
 
   const times = document.createElement('div');
   times.className = 'forecast-times';
@@ -248,7 +231,7 @@ export function renderForecastChart(host: HTMLElement, now: number, window: Fore
   plot.append(svg, inspector);
   const previous = host.querySelector<HTMLElement>('.forecast-inspector');
   const retainedFocus = document.activeElement === previous;
-  chart.append(forecastLegend(stations, warning), labels, plot, times,
+  chart.append(forecastLegend(stations), labels, plot, times,
     forecastReadings(svg, inspector, window.points, now, x, y, warning, previous?.dataset.pointAt));
   host.replaceChildren(chart);
   if (retainedFocus) inspector.focus({ preventScroll: true });
