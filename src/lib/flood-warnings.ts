@@ -1,4 +1,5 @@
 import areas from '../../data/nrw-warning-areas.json';
+import warningHistory from '../../data/nrw-warning-history.json';
 import type { FloodWarnings, StateLabel, WarningSnapshot } from './types';
 
 // Operational expiry: 15-min source publication + 15-min build + 15-min client refresh.
@@ -7,6 +8,13 @@ export const warningMaxAgeMinutes = 45;
 const recentWarningMs = 24 * 60 * 60_000;
 export const officialWarningUrl = (id = '102FWB402A') => `https://flood-warning.naturalresources.wales/Detail/${id}`;
 const names = ['Severe Flood Warning', 'Flood Warning', 'Flood Alert', 'Warning no longer in force'];
+// These reviewed records have explicit NRW clearance times. The rolling chart
+// history can also end at a last successful check, so it cannot clear a warning.
+const recordedClearances = warningHistory.map(period => ({
+  areaId: period.areaId, severity: period.severity, from: Date.parse(period.from), at: Date.parse(period.to),
+  areaName: areas.find(area => area.id === period.areaId)!.name,
+  headline: `NRW ${names[period.severity - 1]} cleared`,
+}));
 const time = (value: unknown, now: number) => typeof value === 'string' && /(Z|[+-]\d{2}:\d{2})$/i.test(value)
   && Number.isFinite(Date.parse(value)) && Date.parse(value) <= now + 10 * 60000;
 function validSnapshot(snapshot: WarningSnapshot | undefined, now: number): snapshot is WarningSnapshot {
@@ -52,10 +60,20 @@ export function retainWarningState(current: FloodWarnings | undefined, previous:
 export function floodWarningSummary(payload?: FloodWarnings, now = Date.now(), updateFailed = false) {
   const snapshot = payload?.status === 'available' ? payload : payload?.status === 'unavailable' ? payload.lastKnown : undefined;
   const valid = validSnapshot(snapshot, now);
-  const checkAge = valid ? now - Date.parse(snapshot.checkedAt) : Infinity;
+  const checkedAt = valid ? Date.parse(snapshot.checkedAt) : NaN;
+  const checkAge = now - checkedAt;
   const verified = valid && payload?.status === 'available' && !updateFailed
     && checkAge <= warningMaxAgeMinutes * 60000;
-  const active = valid ? snapshot.warnings.filter(warning => warning.severity !== 4).sort((a, b) => a.severity - b.severity) : [];
+  const completed = recordedClearances.filter(clearance => clearance.at <= now);
+  const active = valid ? snapshot.warnings.filter(warning => {
+    if (warning.severity === 4) return false;
+    const changed = Date.parse(warning.severityChangedAt);
+    // The published area history records status changes to the minute.
+    return !completed.some(clearance => clearance.areaId === warning.areaId && clearance.severity === warning.severity
+      && clearance.from === Math.floor(changed / 60_000) * 60_000
+      && changed <= checkedAt && checkedAt < clearance.at
+      && Date.parse(warning.raisedAt) < clearance.at && Date.parse(warning.updatedAt) < clearance.at);
+  }).sort((a, b) => a.severity - b.severity) : [];
   const lastReported = active[0];
   const showActive = checkAge < recentWarningMs;
   const highest = showActive ? lastReported : undefined;
@@ -63,16 +81,20 @@ export function floodWarningSummary(payload?: FloodWarnings, now = Date.now(), u
   const danger = severity === 1 || severity === 2;
   const withdrawals = valid ? snapshot.warnings.filter(warning => warning.severity === 4
     && now - Date.parse(warning.severityChangedAt) < recentWarningMs) : [];
-  const removed = verified && !highest
-    ? withdrawals.sort((a, b) => Date.parse(b.severityChangedAt) - Date.parse(a.severityChangedAt))[0] : undefined;
-  const headline = !verified ? highest ? `Last known: NRW ${highest.severityName}` : 'NRW warning status unavailable'
-    : highest ? `NRW ${highest.severityName}` : removed ? 'NRW warning no longer in force' : 'No active NRW warnings';
+  const removed = highest ? undefined : [
+    ...withdrawals.map(warning => ({ areaId: warning.areaId, areaName: warning.areaName,
+      at: Date.parse(warning.severityChangedAt), headline: 'NRW warning no longer in force' })),
+    ...completed.filter(clearance => now - clearance.at < recentWarningMs),
+  ].sort((a, b) => b.at - a.at)[0];
+  const headline = highest ? `${verified ? '' : 'Last known: '}NRW ${highest.severityName}`
+    : removed?.headline ?? (verified ? 'No active NRW warnings' : 'NRW warning status unavailable');
   const areaDescription = highest ? `${highest.areaName}${highest.scope === 'local' ? '' : ' · wider area'}. ` : '';
-  const detail = !verified ? `${areaDescription}Current warning status cannot be verified. Check NRW.`
+  const detail = removed ? `${removed.areaName}. Cleared ${clock.format(removed.at)}. `
+    + (verified ? 'Assess conditions from the bank.' : 'Live NRW status is unverified.')
+    : !verified ? `${areaDescription}Current warning status cannot be verified. Check NRW.`
     : danger ? `${areaDescription}${severity === 1 ? 'Severe flooding. Danger to life.' : 'Flooding is expected.'}`
       : highest ? `${areaDescription}Flooding is possible. Be prepared.`
-        : removed ? `${removed.areaName}. Cleared ${clock.format(Date.parse(removed.severityChangedAt))}. Assess conditions from the bank.`
-          : 'For the monitored areas. This does not mean the stones are safe.';
+        : 'For the monitored areas. This does not mean the stones are safe.';
   const advice = danger ? 'Do not cross' : lastReported ? 'Caution' : undefined;
   let adviceDetail: string | undefined;
   if (advice && !highest) adviceDetail = danger
@@ -84,8 +106,9 @@ export function floodWarningSummary(payload?: FloodWarnings, now = Date.now(), u
     : verified ? 'NRW reports possible flooding in the area. Use extra caution.'
       : 'An NRW alert was last reported. Current status is unverified.';
   return { verified, headline, detail, highest, warnings: [...(showActive ? active : []), ...withdrawals],
+    showOnHome: Boolean(highest || removed || !verified),
     checkedAt: valid ? snapshot.checkedAt : undefined,
-    tone: highest ? danger ? severity === 1 ? 'severe' : 'danger' : 'caution' : verified ? 'quiet' : 'unknown',
+    tone: highest ? danger ? severity === 1 ? 'severe' : 'danger' : 'caution' : verified || removed ? 'quiet' : 'unknown',
     sourceUrl: officialWarningUrl((highest ?? removed)?.areaId),
     advice, adviceDetail,
   };
@@ -105,7 +128,10 @@ export function renderFloodWarnings(summary: ReturnType<typeof floodWarningSumma
   const checked = summary.checkedAt ? `${summary.verified ? 'Checked' : 'Last verified'} ${clock.format(Date.parse(summary.checkedAt))}` : '';
   for (const id of ['nrw-warning', 'forecast-warning']) {
     const host = document.getElementById(id);
-    if (host) host.dataset.tone = summary.tone;
+    if (host) {
+      host.dataset.tone = summary.tone;
+      if (id === 'nrw-warning') host.hidden = !summary.showOnHome;
+    }
     setText(`${id}-title`, summary.headline);
     setText(`${id}-checked`, checked);
     document.getElementById(`${id}-link`)?.setAttribute('href', summary.sourceUrl);

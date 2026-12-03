@@ -43,7 +43,51 @@ it('shows a confirmed clearance for 24 hours from the severity change, even when
   expect(before.warnings).toHaveLength(1);
   expect(before.advice).toBeUndefined();
   expect(floodWarningSummary(data, boundary)).toMatchObject({
-    verified: true, headline: 'No active NRW warnings', warnings: [],
+    verified: true, headline: 'No active NRW warnings', warnings: [], showOnHome: false,
+  });
+});
+
+it('keeps a confirmed API clearance visible during an outage until its own 24-hour expiry', () => {
+  const previous = payload(4);
+  if (previous.status !== 'available') throw new Error('fixture');
+  const failed: FloodWarnings = { status: 'unavailable', attemptedAt: iso(0), reason: 'invalid-response', lastKnown: previous };
+  expect(floodWarningSummary(failed, now)).toMatchObject({
+    verified: false, headline: 'NRW warning no longer in force', advice: undefined, showOnHome: true,
+  });
+  expect(floodWarningSummary(failed, Date.parse(previous.warnings[0].severityChangedAt) + 86_400_000))
+    .toMatchObject({ verified: false, headline: 'NRW warning status unavailable', warnings: [] });
+});
+
+it('uses the verified catchment clearances to retire both cached November alerts during the live feed outage', () => {
+  const checkedAt = '2026-12-02T14:30:16.443Z';
+  const nextDay = Date.parse('2026-12-03T13:50:00Z');
+  const cutoff = Date.parse('2026-12-03T14:45:00Z');
+  const cachedAlert = {
+    ...warningFixture(nextDay, 3), areaId: '102WABF21', areaName: 'River Ewenny and Vale of Glamorgan west',
+    scope: 'catchment', sourceUrl: 'https://flood-warning.naturalresources.wales/Detail/102WABF21',
+    raisedAt: '2026-11-30T15:54:28.580Z', severityChangedAt: '2026-11-30T15:54:00Z', updatedAt: '2026-11-30T15:54:00Z',
+  };
+  const ogmoreAlert = {
+    ...cachedAlert, areaId: '102WABF20', areaName: 'Rivers Llynfi and Ogmore',
+    sourceUrl: 'https://flood-warning.naturalresources.wales/Detail/102WABF20',
+    raisedAt: '2026-11-30T15:52:47.650Z', severityChangedAt: '2026-11-30T15:52:00Z', updatedAt: '2026-11-30T15:52:00Z',
+  };
+  const failed: FloodWarnings = { status: 'unavailable', attemptedAt: '2026-12-03T13:45:16.233Z',
+    reason: 'invalid-response', lastKnown: { checkedAt, warnings: [cachedAlert, ogmoreAlert] } };
+  const recent = floodWarningSummary(failed, nextDay);
+  expect(recent).toMatchObject({ verified: false, headline: 'NRW Flood Alert cleared',
+    advice: undefined, warnings: [], sourceUrl: ogmoreAlert.sourceUrl });
+  expect(recent.detail).toContain('Cleared 2 Dec, 14:45 GMT. Live NRW status is unverified.');
+  expect(floodWarningSummary(failed, cutoff - 1).headline).toBe('NRW Flood Alert cleared');
+  expect(floodWarningSummary(failed, cutoff)).toMatchObject({
+    headline: 'NRW warning status unavailable', advice: undefined, warnings: [],
+  });
+
+  const renewed = { ...cachedAlert, severityChangedAt: '2026-12-03T12:00:00Z',
+    raisedAt: '2026-12-03T12:00:00Z', updatedAt: '2026-12-03T12:00:00Z' };
+  failed.lastKnown = { checkedAt: '2026-12-03T12:15:00Z', warnings: [renewed] };
+  expect(floodWarningSummary(failed, nextDay)).toMatchObject({
+    verified: false, headline: 'Last known: NRW Flood Alert', advice: 'Caution', warnings: [renewed],
   });
 });
 

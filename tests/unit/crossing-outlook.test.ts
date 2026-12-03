@@ -390,5 +390,7 @@ describe('forecast overlay controls', () => {
     controller.setData(data);
     expect(state().textContent).toBe('Likely Passable');
     expect(document.getElementById('nrw-warning-title')!.textContent).toBe('No active NRW warnings');
+    expect(document.getElementById('nrw-warning')!.hidden).toBe(true);
+    expect(document.getElementById('forecast-warning')!.hidden).toBe(false);
   });
 });

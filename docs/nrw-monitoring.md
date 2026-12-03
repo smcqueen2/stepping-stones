@@ -48,8 +48,9 @@ The five area IDs are listed in Readings. Wider catchment and coastal alerts giv
 
 - Fresh Flood Warning / Severe Flood Warning: main advice becomes **Do not cross**, with distinct severe-warning styling/text. This works even if the environmental model is missing.
 - Flood Alert: advice is at least **Caution**; it never lowers an existing higher-risk model result.
-- A successful, valid, recent complete feed with no active relevant features: show **No active NRW warnings** for the monitored areas. This is not an all-clear for the stones.
-- A verified withdrawal (severity 4) ends the escalation. The site shows the clearance and its timestamp for up to 24 hours from NRW’s severity-change time. Active warnings take priority, and a newer message or successful check does not restart the history window.
+- A successful, valid, recent complete feed with no active relevant features: Readings and Forecast show **No active NRW warnings** for the monitored areas. The homepage hides its notice once any recent clearance expires.
+- A verified withdrawal (severity 4) ends the escalation. The site shows the clearance and its timestamp for up to 24 hours from NRW’s severity-change time, including if a later check fails. A new check does not restart the display window.
+- A reviewed NRW area history can also retire a cached warning when the area, severity and start minute match and NRW cleared it after the cache check. The notice shows the recorded clearance time and keeps any live feed outage visible. A newer warning takes priority. The rolling graph history cannot supply a clearance because its end times can also represent the last successful check.
 - Missing key, authentication/rate-limit/server errors, timeout, malformed/partial feed, unknown relevant severity or unverifiable dates: **status unavailable**, never “no warnings”.
 - During an outage, a last-known active warning is named for up to 24 hours from the last successful check. The site then shows **NRW warning status unavailable** and keeps the precautionary advice until a newer valid response clears it. An older deployment or cached response cannot erase a newer warning already seen by the tab.
 
