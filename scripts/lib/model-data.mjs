@@ -8,7 +8,7 @@ import {
   riskScore,
 } from './forecast-model.mjs';
 import { loadPreferredTideStation } from './station-selection.mjs';
-import { futureRainWindow, projectRiverReading, rainfallRows } from './forecast-window.mjs';
+import { projectRiverReading, rainfallWindow } from './forecast-window.mjs';
 import { coastalTideTiming } from './tide-timing.mjs';
 import { createTimestampParser, gaugeSeries, recentLevels } from './recent-levels.mjs';
 
@@ -79,14 +79,6 @@ function formatReason(state, freshness) {
   }
 
   return 'Model indicates higher likelihood that stones may be submerged or difficult to cross.';
-}
-
-function buildFallbackRainForecast(startDate) {
-  return Array.from({ length: 24 }, (_, hour) => ({
-    timestamp: addHours(startDate, hour).getTime(),
-    rainfallMm: 0,
-    precipitationProbabilityPct: 0,
-  }));
 }
 
 function rainInfluence(rainfallMm, probabilityPct, mmForHighRisk) {
@@ -163,21 +155,17 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
   const riverMin = Math.min(...riverValues);
   const riverMax = Math.max(...riverValues);
 
-  let rainForecast;
+  let hourlyWindow = [];
 
   try {
     const rainResponse = await fetchJson(
       `${OPEN_METEO_BASE}?latitude=${RAIN_LOCATION.latitude}&longitude=${RAIN_LOCATION.longitude}&hourly=precipitation_probability,precipitation,rain&forecast_days=2&timezone=UTC`,
     );
 
-    rainForecast = rainfallRows(rainResponse.hourly);
-  } catch (error) {
-    console.warn('Open-Meteo fetch failed, using dry fallback forecast.', error);
-    rainForecast = buildFallbackRainForecast(now);
+    hourlyWindow = rainfallWindow(rainResponse?.hourly, now);
+  } catch {
+    console.warn('Rainfall forecast unavailable. Publishing gauge readings without a crossing estimate.');
   }
-
-  const hourlyWindow = futureRainWindow(rainForecast, now, 24, row => row.timestamp)
-    .map(row => ({ ...row, timestamp: new Date(row.timestamp).toISOString() }));
 
   let tideTiming;
   try {
@@ -197,7 +185,7 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
 
     const cumulativeRain = all
       .slice(Math.max(0, index - 5), index + 1)
-      .reduce((sum, h) => sum + Number(h.rainfallMm || 0), 0);
+      .reduce((sum, h) => sum + h.rainfallMm, 0);
 
     const projectedRiver = projectRiverReading(riverLatest.value, riverTrend, riverLatest.time, target, cumulativeRain);
 
@@ -205,8 +193,8 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
       tide: normalizeToRange(projectedTide, tideMin, tideMax),
       river: normalizeToRange(projectedRiver, riverMin, riverMax),
       rain: rainInfluence(
-        Number(hour.rainfallMm ?? 0),
-        Number(hour.precipitationProbabilityPct ?? 0),
+        hour.rainfallMm,
+        hour.precipitationProbabilityPct,
         config.rainScaling.millimetresForHighRisk,
       ),
     };
@@ -217,8 +205,8 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
       timestamp: target,
       projectedTideLevelMAOD: Number(projectedTide.toFixed(3)),
       projectedRiverLevelM: Number(projectedRiver.toFixed(3)),
-      rainfallMm: Number(Number(hour.rainfallMm ?? 0).toFixed(2)),
-      precipitationProbabilityPct: Number(hour.precipitationProbabilityPct ?? 0),
+      rainfallMm: Number(hour.rainfallMm.toFixed(2)),
+      precipitationProbabilityPct: hour.precipitationProbabilityPct,
       riskComponents: {
         tide: Number(components.tide.toFixed(3)),
         river: Number(components.river.toFixed(3)),
@@ -229,19 +217,16 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
     };
   });
 
-  const currentRain = forecastHours[0] ?? { rainfallMm: 0, precipitationProbabilityPct: 0 };
-  const currentComponents = {
+  const currentRain = forecastHours[0];
+  const currentComponents = currentRain && {
     tide: normalizeToRange(tideLatest.value, tideMin, tideMax),
     river: normalizeToRange(riverLatest.value, riverMin, riverMax),
     rain: rainInfluence(
-      Number(currentRain.rainfallMm),
-      Number(currentRain.precipitationProbabilityPct),
+      currentRain.rainfallMm,
+      currentRain.precipitationProbabilityPct,
       config.rainScaling.millimetresForHighRisk,
     ),
   };
-
-  const currentScore = riskScore(currentComponents, config.weights);
-  const currentState = classifyState(currentScore, config.stateThresholds);
 
   const latestObservationAt =
     Date.parse(riverLatest.time) > Date.parse(tideLatest.time) ? riverLatest.time : tideLatest.time;
@@ -258,6 +243,22 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
     stale: ageMinutes > config.freshness.staleAfterMinutes,
     staleReason: selectedTide.reason,
   };
+
+  let currentEstimate = { riskScore: null, state: null, unavailableReason: 'rainfall', reason: 'Rainfall data is unavailable.' };
+  if (currentComponents) {
+    const score = riskScore(currentComponents, config.weights);
+    const state = classifyState(score, config.stateThresholds);
+    currentEstimate = {
+      riskScore: Number(score.toFixed(3)),
+      riskComponents: {
+        tide: Number(currentComponents.tide.toFixed(3)),
+        river: Number(currentComponents.river.toFixed(3)),
+        rain: Number(currentComponents.rain.toFixed(3)),
+      },
+      state,
+      reason: formatReason(state, freshness),
+    };
+  }
 
   const live = {
     generatedAt: iso(now),
@@ -285,20 +286,13 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
       riverTrendMPerHour: Number(riverTrend.toFixed(4)),
       tideLevelMAOD: Number(tideLatest.value.toFixed(3)),
       tideTrendMPerHour: Number(tideTrend.toFixed(4)),
-      riskScore: Number(currentScore.toFixed(3)),
-      riskComponents: {
-        tide: Number(currentComponents.tide.toFixed(3)),
-        river: Number(currentComponents.river.toFixed(3)),
-        rain: Number(currentComponents.rain.toFixed(3)),
-      },
-      state: currentState,
-      reason: formatReason(currentState, freshness),
+      ...currentEstimate,
     },
   };
 
   const forecast = {
     generatedAt: iso(now),
-    horizonHours: 24,
+    horizonHours: forecastHours.length,
     hours: forecastHours,
   };
 

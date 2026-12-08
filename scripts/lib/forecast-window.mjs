@@ -1,22 +1,35 @@
-/** Keep the next 24 hours, not the provider's first 24 rows from midnight. */
-export function futureRainWindow(rows, now, count = 24, timeOf = row => Date.parse(row.timestamp)) {
-  const start = now.getTime();
-  const future = rows.map(row => ({ row, time: timeOf(row) }))
-    .filter(point => point.time >= start).sort((a, b) => a.time - b.time)
-    .slice(0, count).map(point => point.row);
-  // Missing forecast hours are an error; a dry forecast is not an observation.
-  if (future.length < count) throw new Error('Insufficient future rainfall hours');
-  return future;
-}
+const hourMs = 3_600_000;
 
-/** Validate every provider time, but defer ISO formatting until the future rows are selected. */
-export function rainfallRows(hourly) {
-  return hourly.time.map((time, index) => {
-    const timestamp = Date.parse(`${time}:00Z`);
-    if (!Number.isFinite(timestamp)) throw new RangeError('Invalid time value');
-    return { timestamp,
-      rainfallMm: Number.isFinite(hourly.rain?.[index]) ? Number(hourly.rain[index]) : Number(hourly.precipitation?.[index] ?? 0),
-      precipitationProbabilityPct: Number(hourly.precipitation_probability?.[index] ?? 0) };
+/** Select the next 24 consecutive UTC hours with usable rainfall inputs. */
+export function rainfallWindow(hourly, now) {
+  if (!Array.isArray(hourly?.time)) throw new Error('Rainfall timestamps unavailable');
+  const rain = Array.isArray(hourly.rain) ? hourly.rain : [];
+  const precipitation = Array.isArray(hourly.precipitation) ? hourly.precipitation : [];
+  const probabilities = hourly.precipitation_probability;
+  if (!Array.isArray(probabilities)) throw new Error('Precipitation probability unavailable');
+
+  const hours = 24;
+  const start = Math.ceil(now.getTime() / hourMs) * hourMs;
+  const end = start + hours * hourMs;
+  const selected = hourly.time.map((time, index) => {
+    const at = typeof time === 'string' ? Date.parse(`${time}:00Z`) : NaN;
+    if (!Number.isFinite(at) || at % hourMs !== 0) throw new RangeError('Invalid rainfall timestamp');
+    return { at, index };
+  }).filter(({ at }) => at >= start && at < end).sort((a, b) => a.at - b.at);
+  if (selected.length !== hours || selected.some(({ at }, index) => at !== start + index * hourMs)) {
+    throw new Error('Rainfall forecast must cover 24 consecutive hours');
+  }
+
+  return selected.map(({ at, index }) => {
+    const timestamp = new Date(at).toISOString();
+    if (hourly.time[index] !== timestamp.slice(0, 16)) throw new RangeError('Invalid rainfall timestamp');
+    const rainfallMm = rain[index] ?? precipitation[index];
+    const precipitationProbabilityPct = probabilities[index];
+    if (!Number.isFinite(rainfallMm) || rainfallMm < 0
+      || !Number.isFinite(precipitationProbabilityPct) || precipitationProbabilityPct < 0 || precipitationProbabilityPct > 100) {
+      throw new Error('Invalid rainfall or precipitation probability');
+    }
+    return { timestamp, rainfallMm, precipitationProbabilityPct };
   });
 }
 

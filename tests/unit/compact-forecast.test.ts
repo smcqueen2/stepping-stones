@@ -54,3 +54,42 @@ it('builds the public forecast without unused summary metadata or locale formatt
     Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', descriptor);
   }
 });
+
+it.each([
+  ['HTTP 503', () => new Response(null, { status: 503 })],
+  ['a timeout', () => { throw new DOMException('Fixture timeout', 'TimeoutError'); }],
+  ['malformed JSON', () => new Response('{')],
+  ['missing rainfall values', () => Response.json({ hourly: { time: [], rain: [] } })],
+] as const)('keeps readings and tide timing available when rainfall returns %s', async (_failure, rainResponse) => {
+  vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const fetcher = async (url: string) => new URL(url).hostname === 'api.open-meteo.com'
+    ? rainResponse() : Response.json(provider(url));
+  const { live, forecast } = await buildModelData({ config, now, fetcher });
+  expect(live.current).toMatchObject({
+    riverLevelM: .391, tideLevelMAOD: expect.any(Number), state: null, riskScore: null, unavailableReason: 'rainfall',
+  });
+  expect(live.current).not.toHaveProperty('riskComponents');
+  expect(live.freshness).toMatchObject({ stale: false, oldestObservationAt: '2026-11-10T11:45:00.000Z' });
+  expect(live.recentLevels.river.length).toBeGreaterThan(0);
+  expect(live.tideTiming.events.length).toBeGreaterThan(0);
+  expect(forecast).toEqual({ generatedAt: now.toISOString(), horizonHours: 0, hours: [] });
+});
+
+it.each([[0, 0, 0], [5, 100, 1]])('scores verified %s mm of rainfall at %s percent probability', async (rain, probability, component) => {
+  vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
+  const fetcher = async (url: string) => {
+    const body = provider(url);
+    if (new URL(url).hostname === 'api.open-meteo.com' && body.hourly && 'rain' in body.hourly) {
+      body.hourly.rain!.fill(rain);
+      body.hourly.precipitation_probability!.fill(probability);
+    }
+    return Response.json(body);
+  };
+  const { live, forecast } = await buildModelData({ config, now, fetcher });
+  expect(live.current.riskComponents.rain).toBe(component);
+  expect(live.current.riskScore).toBeTypeOf('number');
+  expect(live.current).not.toHaveProperty('unavailableReason');
+  expect(forecast.hours).toHaveLength(24);
+  expect(forecast.hours[0]).toMatchObject({ rainfallMm: rain, precipitationProbabilityPct: probability });
+});

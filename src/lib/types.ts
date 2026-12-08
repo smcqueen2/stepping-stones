@@ -18,20 +18,21 @@ export interface DataFreshness {
   staleReason?: string;
 }
 
+type CurrentEstimate =
+  | { riskScore: number; state: StateLabel; riskComponents?: RiskComponents; unavailableReason?: never }
+  | { riskScore: null; state: null; riskComponents?: never; unavailableReason: 'rainfall' };
+
 export interface LivePayload {
   generatedAt: string;
   tideTiming?: TideTiming;
   recentLevels?: RecentLevels;
   sourceStations: SourceStation[];
   freshness: DataFreshness;
-  current: {
+  current: CurrentEstimate & {
     riverLevelM: number;
     riverTrendMPerHour: number;
     tideLevelMAOD: number;
     tideTrendMPerHour: number;
-    riskScore: number;
-    riskComponents?: RiskComponents;
-    state: StateLabel;
     reason: string;
   };
 }

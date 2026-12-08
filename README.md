@@ -48,6 +48,8 @@ The high-water artwork (~158 KB) loads only when needed. Its river area is maske
 
 Future presets select a nearby future forecast timestamp and show its actual local time; missing or expired hours are unavailable. Freshness is recomputed every minute, including time elapsed since generation and the older of the river/tide readings. Stale data removes the classified outlook, disables future selections and shows a neutral illustration. Data refreshes every 15 minutes while visible; pending requests time out after 10 seconds. Fresh cached data can survive an update failure, with a delayed-update caption. Reload resets forecast selection and scene overrides.
 
+The crossing estimate requires 24 consecutive hours of rainfall and precipitation-probability data. If the weather request fails or the window is incomplete, the site shows that the outlook is unavailable. Gauge readings, coastal tide timings and official NRW warnings keep their own availability checks.
+
 ### At a glance water readings
 
 The **River & tide** overlay uses two small paper tiles. The river tile shows its gauge reading and a thin green line; the tide tile pairs a blue line with the plain-language coastal tide summary: **Coming in**, **Going out**, or **Around high/low tide**. The guide includes the next high tide's approximate local time, a rounded countdown and the relevant previous/upcoming low tide. Different dates are shown explicitly, and times use Europe/London including GMT/BST. Selecting a future crossing outlook leaves the current tide guide, river reading and historical lines unchanged.

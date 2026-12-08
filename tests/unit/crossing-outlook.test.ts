@@ -143,6 +143,38 @@ describe('forecast overlay controls', () => {
   afterEach(() => { controller.dispose(); vi.restoreAllMocks(); vi.useRealTimers(); document.body.innerHTML = ''; });
   const click = (n: number) => document.querySelector<HTMLButtonElement>(`[data-outlook-minutes="${n}"]`)!.click();
   const state = () => document.getElementById('outlook-state')!;
+  it('withdraws estimates on missing rainfall and keeps readings and official warnings visible', () => {
+    const chart = document.getElementById('forecast-chart')!;
+    expect(chart.querySelector('svg')).not.toBeNull();
+    click(60);
+    const interrupted = fixture();
+    interrupted.live!.current = {
+      ...interrupted.live!.current, riskComponents: undefined, riskScore: null, state: null,
+      unavailableReason: 'rainfall', reason: 'Rainfall data is unavailable.',
+    };
+    // An older forecast may still be held by the client.
+    controller.setData(interrupted);
+    expect(state().textContent).toBe('Outlook unavailable');
+    expect(document.getElementById('outlook-description')!.textContent).toBe('Rainfall data is unavailable.');
+    expect(chart.querySelector('svg')).toBeNull();
+    expect(chart.textContent).toBe('Forecast unavailable. Rainfall data is unavailable.');
+    expect(document.querySelector<HTMLButtonElement>('[data-outlook-minutes="60"]')!.disabled).toBe(true);
+    expect(document.getElementById('river-glance-value')!.textContent).toBe('0.27');
+    expect(document.getElementById('tide-value')!.textContent).toBe('-1.200 mAOD');
+    expect(document.getElementById('tide-glance-high')!.textContent).toContain('High');
+
+    interrupted.monitoring!.floodWarnings = { status: 'available', attemptedAt: iso(0), checkedAt: iso(0), warnings: [warningFixture(now)] };
+    controller.setData(interrupted);
+    expect(state().textContent).toBe('Do not cross');
+    expect(document.getElementById('nrw-warning-title')!.textContent).toBe('NRW Flood Warning');
+    expect(document.getElementById('outlook-model-result')!.textContent).toBe('Rainfall data is unavailable.');
+
+    const recovered = fixture();
+    recovered.monitoring!.floodWarnings = { status: 'available', attemptedAt: iso(1), checkedAt: iso(1), warnings: [] };
+    controller.setData(recovered);
+    expect(state().textContent).toBe('Caution');
+    expect(chart.querySelector('svg')).not.toBeNull();
+  });
   it('distinguishes the oldest gauge observation from a recently refreshed snapshot', () => {
     const data = fixture();
     data.live!.generatedAt = iso(-1);
