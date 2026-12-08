@@ -1,3 +1,8 @@
+function ageOf(latestTime, now) {
+  const age = (now - Date.parse(latestTime)) / 60_000;
+  return Number.isFinite(age) && age >= 0 ? age : undefined;
+}
+
 export function pickPreferredTideStation(candidates, staleAfterMinutes, nowIso = new Date().toISOString()) {
   if (!Array.isArray(candidates) || candidates.length === 0) {
     throw new Error('No tide station candidates provided');
@@ -6,14 +11,13 @@ export function pickPreferredTideStation(candidates, staleAfterMinutes, nowIso =
   const now = Date.parse(nowIso);
 
   const ranked = candidates
-    .filter((c) => c?.latestTime)
-    .map((candidate) => {
-      const ageMinutes = (now - Date.parse(candidate.latestTime)) / 60000;
-      return {
+    .flatMap((candidate) => {
+      const ageMinutes = ageOf(candidate?.latestTime, now);
+      return ageMinutes === undefined ? [] : [{
         ...candidate,
         ageMinutes,
-        isFresh: Number.isFinite(ageMinutes) && ageMinutes <= staleAfterMinutes,
-      };
+        isFresh: ageMinutes <= staleAfterMinutes,
+      }];
     })
     .sort((a, b) => a.priority - b.priority || a.ageMinutes - b.ageMinutes);
 
@@ -31,7 +35,7 @@ export function pickPreferredTideStation(candidates, staleAfterMinutes, nowIso =
       reason:
         fresh.priority === 0
           ? 'Primary tide station current'
-          : `Primary station stale; fallback station ${fresh.stationId} selected`,
+          : `Primary station stale or unavailable; fallback station ${fresh.stationId} selected`,
     };
   }
 
@@ -48,14 +52,15 @@ export function pickPreferredTideStation(candidates, staleAfterMinutes, nowIso =
 /** A fresh higher-priority station cannot be displaced by a lower-priority candidate. */
 export async function loadPreferredTideStation(specs, loadCandidate, staleAfterMinutes, nowIso) {
   const candidates = [];
+  const now = Date.parse(nowIso);
   for (const spec of [...specs].sort((a, b) => a.priority - b.priority)) {
     let candidate;
     try { candidate = await loadCandidate(spec); } catch { continue; }
-    if (!candidate?.latestTime) continue;
+    if (ageOf(candidate?.latestTime, now) === undefined) continue;
     candidates.push(candidate);
     const selected = pickPreferredTideStation(candidates, staleAfterMinutes, nowIso);
     if (!selected.stale) return selected;
   }
   // If none is fresh, all candidates were checked and the original freshest-stale rule applies.
-  return pickPreferredTideStation(candidates, staleAfterMinutes, nowIso);
+  return candidates.length ? pickPreferredTideStation(candidates, staleAfterMinutes, nowIso) : undefined;
 }

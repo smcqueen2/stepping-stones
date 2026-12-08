@@ -11,16 +11,16 @@ export interface SourceStation {
 
 export interface DataFreshness {
   generatedAt: string;
-  latestObservationAt: string;
-  oldestObservationAt?: string;
-  ageMinutes: number;
+  latestObservationAt: string | null;
+  oldestObservationAt?: string | null;
+  ageMinutes: number | null;
   stale: boolean;
   staleReason?: string;
 }
 
 type CurrentEstimate =
   | { riskScore: number; state: StateLabel; riskComponents?: RiskComponents; unavailableReason?: never }
-  | { riskScore: null; state: null; riskComponents?: never; unavailableReason: 'rainfall' };
+  | { riskScore: null; state: null; riskComponents?: never; unavailableReason: 'rainfall' | 'gauges' };
 
 export interface LivePayload {
   generatedAt: string;
@@ -29,10 +29,10 @@ export interface LivePayload {
   sourceStations: SourceStation[];
   freshness: DataFreshness;
   current: CurrentEstimate & {
-    riverLevelM: number;
-    riverTrendMPerHour: number;
-    tideLevelMAOD: number;
-    tideTrendMPerHour: number;
+    riverLevelM: number | null;
+    riverTrendMPerHour: number | null;
+    tideLevelMAOD: number | null;
+    tideTrendMPerHour: number | null;
     reason: string;
   };
 }

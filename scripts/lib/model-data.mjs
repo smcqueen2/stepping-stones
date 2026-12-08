@@ -16,15 +16,11 @@ const NRW_BASE = 'https://rivers-and-seas.naturalresources.wales';
 const OPEN_METEO_BASE = 'https://api.open-meteo.com/v1/forecast';
 
 const STATIONS = {
-  river: {
-    id: 4083,
-    expectedParameter: 110,
-    expectedType: 'River Level',
-  },
+  river: { stationId: 4083, parameterId: 110, measurement: 'River Level', unit: 'm' },
   tideCandidates: [
-    { id: 72839, expectedParameter: 10254, expectedType: 'Tide Level', priority: 0 },
-    { id: 72639, expectedType: 'Tide Level', priority: 1 },
-    { id: 72439, expectedType: 'Tide Level', priority: 2 },
+    { stationId: 72839, parameterId: 10254, priority: 0 },
+    { stationId: 72639, parameterId: 10245, priority: 1 },
+    { stationId: 72439, parameterId: 10249, priority: 2 },
   ],
 };
 
@@ -49,27 +45,42 @@ async function requestJson(url, fetcher) {
   return response.json();
 }
 
-function latestParameter(station, expectedType) {
-  const typed = (station.parameters ?? []).find((parameter) => parameter.typeText?.english === expectedType);
-  if (typed) {
-    return typed;
+async function readModelGauge(spec, fetchJson, from, now, parseTime) {
+  const { stationId, parameterId, measurement, unit } = spec;
+  const earliest = from.getTime();
+  const runTime = now.getTime();
+  try {
+    const station = await fetchJson(`${NRW_BASE}/Station/GetData/${stationId}?includeStationParameters=true`);
+    if (station?.id !== stationId || !Array.isArray(station.parameters)) return undefined;
+    const parameter = station.parameters.find(item => item?.id === parameterId && item.locationId === stationId
+      && item.typeText?.english === measurement && item.unit === unit);
+    const reportedAt = parseTime(parameter?.latestTime);
+    if (!Number.isFinite(reportedAt) || reportedAt > runTime) return undefined;
+
+    const query = new URLSearchParams({ parameterId: String(parameterId), from: from.toISOString(), to: now.toISOString() });
+    const response = await fetchJson(`${NRW_BASE}/graph/getdata?${query}`);
+    const observations = new Map();
+    for (const point of gaugeSeries(response, parseTime)) {
+      const time = parseTime(point.time);
+      if (time >= earliest && time <= runTime) observations.set(time, point);
+    }
+    if (observations.size < 8) return undefined;
+    const series = [...observations.values()];
+    const title = station.title?.english;
+    return {
+      priority: spec.priority,
+      stationId,
+      parameterId,
+      stationTitle: typeof title === 'string' && title.trim() ? title : `Station ${stationId}`,
+      latestTime: series.at(-1).time,
+      series,
+    };
+  } catch {
+    return undefined;
   }
-  return (station.parameters ?? [])[0];
 }
 
-function iso(date) {
-  return date.toISOString();
-}
-
-function addHours(date, hours) {
-  return new Date(date.getTime() + hours * 3600000);
-}
-
-function formatReason(state, freshness) {
-  if (freshness.stale) {
-    return 'Data feed appears stale; use extra caution and assess conditions in person.';
-  }
-
+function formatReason(state) {
   if (state === 'Likely Passable') {
     return 'Model currently indicates lower risk, but crossing can still change quickly.';
   }
@@ -86,77 +97,73 @@ function rainInfluence(rainfallMm, probabilityPct, mmForHighRisk) {
 }
 
 export async function buildModelData({ config, now = new Date(), fetcher = fetch }) {
-  const parseTime = createTimestampParser();
+  const parseTime = createTimestampParser(value => typeof value === 'string'
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) : NaN);
   const fetchJson = url => requestJson(url, fetcher);
-  const from48h = addHours(now, -48);
-
-  const riverStation = await fetchJson(
-    `${NRW_BASE}/Station/GetData/${STATIONS.river.id}?includeStationParameters=true`,
-  );
-  const riverParameter = latestParameter(riverStation, STATIONS.river.expectedType);
-
-  const selectedTide = await loadPreferredTideStation(STATIONS.tideCandidates, async candidate => {
-    try {
-      const station = await fetchJson(
-        `${NRW_BASE}/Station/GetData/${candidate.id}?includeStationParameters=true`,
-      );
-      const parameter = latestParameter(station, candidate.expectedType);
-
-      if (!parameter) return undefined;
-
-      return {
-        priority: candidate.priority,
-        stationId: station.id,
-        stationTitle: station.title?.english ?? `Station ${station.id}`,
-        parameterId: parameter.id,
-        latestTime: parameter.latestTime,
-        latestValue: Number(parameter.latestValue),
-        unit: parameter.unit,
-      };
-    } catch (error) {
-      console.warn(`Unable to load tide candidate ${candidate.id}, skipping.`, error);
-    }
-  }, config.freshness.staleAfterMinutes, iso(now));
-
-  const tideStationMeta = selectedTide.station;
-
-  const [riverSeriesResponse, tideSeriesResponse] = await Promise.all([
-    fetchJson(
-      `${NRW_BASE}/graph/getdata?parameterId=${riverParameter.id}&from=${encodeURIComponent(
-        iso(from48h),
-      )}&to=${encodeURIComponent(iso(now))}`,
-    ),
-    fetchJson(
-      `${NRW_BASE}/graph/getdata?parameterId=${tideStationMeta.parameterId}&from=${encodeURIComponent(
-        iso(from48h),
-      )}&to=${encodeURIComponent(iso(now))}`,
-    ),
+  const generatedAt = now.toISOString();
+  const from = new Date(now.getTime() - 48 * 3_600_000);
+  const staleAfterMinutes = config.freshness.staleAfterMinutes;
+  const loadGauge = spec => readModelGauge(spec, fetchJson, from, now, parseTime);
+  const [river, selectedTide] = await Promise.all([
+    loadGauge(STATIONS.river),
+    loadPreferredTideStation(STATIONS.tideCandidates, candidate => loadGauge({ ...candidate, measurement: 'Tide Level', unit: 'mAOD' }),
+      staleAfterMinutes, generatedAt),
   ]);
+  const tide = selectedTide?.station;
+  const riverSeries = river?.series ?? [];
+  const tideSeries = tide?.series ?? [];
+  const riverLatest = riverSeries.at(-1);
+  const tideLatest = tideSeries.at(-1);
+  const riverTrend = riverLatest ? linearTrendPerHour(riverSeries.slice(-32), parseTime) : null;
+  const tideTrend = tideLatest ? linearTrendPerHour(tideSeries.slice(-32), parseTime) : null;
 
-  const riverSeries = gaugeSeries(riverSeriesResponse, parseTime);
-  const tideSeries = gaugeSeries(tideSeriesResponse, parseTime);
+  const observed = [riverLatest?.time, tideLatest?.time].filter(Boolean).sort((a, b) => parseTime(a) - parseTime(b));
+  const oldestObservationAt = observed[0] ?? null;
+  const latestObservationAt = observed.at(-1) ?? null;
+  const age = oldestObservationAt ? (now.getTime() - parseTime(oldestObservationAt)) / 60_000 : null;
+  const freshness = {
+    generatedAt,
+    latestObservationAt,
+    oldestObservationAt,
+    ageMinutes: age === null ? null : Math.round(age),
+    stale: age !== null && age > staleAfterMinutes,
+    staleReason: selectedTide?.reason,
+  };
 
-  if (riverSeries.length < 8 || tideSeries.length < 8) {
-    throw new Error('Insufficient river/tide data to generate forecast');
+  let tideTiming;
+  try {
+    // Offshore Ogmore grid cell, not the inland stones. Separate from the regional NRW risk model.
+    const marine = await fetchJson('https://marine-api.open-meteo.com/v1/marine?latitude=51.461&longitude=-3.631&hourly=sea_level_height_msl&past_days=1&forecast_days=3&timezone=GMT&timeformat=unixtime&cell_selection=sea');
+    tideTiming = coastalTideTiming(marine, generatedAt);
+    if (!tideTiming) console.warn('Coastal tide timings unavailable: incomplete marine forecast.');
+  } catch (error) {
+    console.warn('Coastal tide timings unavailable; retaining river/gauge forecast.', error);
   }
 
-  const riverLatest = riverSeries[riverSeries.length - 1];
-  const tideLatest = tideSeries[tideSeries.length - 1];
+  const sourceStations = [];
+  for (const [role, station] of [['river', river], ['tide', tide]]) {
+    if (!station) continue;
+    const { stationId, stationTitle, parameterId } = station;
+    sourceStations.push({ role, stationId, stationTitle, parameterId, source: 'NRW' });
+  }
+  const live = { generatedAt, tideTiming, recentLevels: recentLevels(riverSeries, tideSeries, generatedAt, parseTime), sourceStations, freshness };
+  const readings = {
+    riverLevelM: riverLatest ? Number(riverLatest.value.toFixed(3)) : null,
+    riverTrendMPerHour: riverTrend === null ? null : Number(riverTrend.toFixed(4)),
+    tideLevelMAOD: tideLatest ? Number(tideLatest.value.toFixed(3)) : null,
+    tideTrendMPerHour: tideTrend === null ? null : Number(tideTrend.toFixed(4)),
+  };
+  const unavailable = (unavailableReason, reason) => ({
+    live: { ...live, current: { ...readings, riskScore: null, state: null, unavailableReason, reason } },
+    forecast: { generatedAt, horizonHours: 0, hours: [] },
+  });
+  if (!riverLatest || !tideLatest) {
+    console.warn('Model gauge readings unavailable. Publishing available readings and tide timings.');
+    return unavailable('gauges', 'River or tide gauge data is unavailable.');
+  }
+  if (freshness.stale) return unavailable('gauges', 'River or tide gauge readings are out of date.');
 
-  const riverTrend = linearTrendPerHour(riverSeries.slice(-32), parseTime);
-  const tideTrend = linearTrendPerHour(tideSeries.slice(-32), parseTime);
-
-  const tideExtrema = detectExtrema(tideSeries);
-
-  const tideValues = tideSeries.map((p) => p.value);
-  const riverValues = riverSeries.map((p) => p.value);
-  const tideMin = Math.min(...tideValues);
-  const tideMax = Math.max(...tideValues);
-  const riverMin = Math.min(...riverValues);
-  const riverMax = Math.max(...riverValues);
-
-  let hourlyWindow = [];
-
+  let hourlyWindow;
   try {
     const rainResponse = await fetchJson(
       `${OPEN_METEO_BASE}?latitude=${RAIN_LOCATION.latitude}&longitude=${RAIN_LOCATION.longitude}&hourly=precipitation_probability,precipitation,rain&forecast_days=2&timezone=UTC`,
@@ -165,18 +172,16 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
     hourlyWindow = rainfallWindow(rainResponse?.hourly, now);
   } catch {
     console.warn('Rainfall forecast unavailable. Publishing gauge readings without a crossing estimate.');
+    return unavailable('rainfall', 'Rainfall data is unavailable.');
   }
 
-  let tideTiming;
-  try {
-    // Offshore Ogmore grid cell, not the inland stones. Separate from the regional NRW risk model.
-    const marine = await fetchJson('https://marine-api.open-meteo.com/v1/marine?latitude=51.461&longitude=-3.631&hourly=sea_level_height_msl&past_days=1&forecast_days=3&timezone=GMT&timeformat=unixtime&cell_selection=sea');
-    tideTiming = coastalTideTiming(marine, iso(now));
-    if (!tideTiming) console.warn('Coastal tide timings unavailable: incomplete marine forecast.');
-  } catch (error) {
-    console.warn('Coastal tide timings unavailable; retaining river/gauge forecast.', error);
-  }
-
+  const tideExtrema = detectExtrema(tideSeries);
+  const tideValues = tideSeries.map(point => point.value);
+  const riverValues = riverSeries.map(point => point.value);
+  const tideMin = Math.min(...tideValues);
+  const tideMax = Math.max(...tideValues);
+  const riverMin = Math.min(...riverValues);
+  const riverMax = Math.max(...riverValues);
   const projectTide = createTideProjector(tideExtrema, tideLatest.value, (tideMax - tideMin) / 2 || 0.5);
   const forecastHours = hourlyWindow.map((hour, index, all) => {
     const target = hour.timestamp;
@@ -218,7 +223,7 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
   });
 
   const currentRain = forecastHours[0];
-  const currentComponents = currentRain && {
+  const currentComponents = {
     tide: normalizeToRange(tideLatest.value, tideMin, tideMax),
     river: normalizeToRange(riverLatest.value, riverMin, riverMax),
     rain: rainInfluence(
@@ -228,73 +233,25 @@ export async function buildModelData({ config, now = new Date(), fetcher = fetch
     ),
   };
 
-  const latestObservationAt =
-    Date.parse(riverLatest.time) > Date.parse(tideLatest.time) ? riverLatest.time : tideLatest.time;
-  const oldestObservationAt =
-    Date.parse(riverLatest.time) < Date.parse(tideLatest.time) ? riverLatest.time : tideLatest.time;
-
-  const ageMinutes = Math.max(0, Math.round((Date.now() - Date.parse(oldestObservationAt)) / 60000));
-
-  const freshness = {
-    generatedAt: iso(now),
-    latestObservationAt,
-    oldestObservationAt,
-    ageMinutes,
-    stale: ageMinutes > config.freshness.staleAfterMinutes,
-    staleReason: selectedTide.reason,
-  };
-
-  let currentEstimate = { riskScore: null, state: null, unavailableReason: 'rainfall', reason: 'Rainfall data is unavailable.' };
-  if (currentComponents) {
-    const score = riskScore(currentComponents, config.weights);
-    const state = classifyState(score, config.stateThresholds);
-    currentEstimate = {
-      riskScore: Number(score.toFixed(3)),
-      riskComponents: {
-        tide: Number(currentComponents.tide.toFixed(3)),
-        river: Number(currentComponents.river.toFixed(3)),
-        rain: Number(currentComponents.rain.toFixed(3)),
-      },
-      state,
-      reason: formatReason(state, freshness),
-    };
-  }
-
-  const live = {
-    generatedAt: iso(now),
-    tideTiming,
-    recentLevels: recentLevels(riverSeries, tideSeries, iso(now), parseTime),
-    sourceStations: [
-      {
-        role: 'river',
-        stationId: riverStation.id,
-        stationTitle: riverStation.title?.english ?? `Station ${riverStation.id}`,
-        parameterId: riverParameter.id,
-        source: 'NRW',
-      },
-      {
-        role: 'tide',
-        stationId: tideStationMeta.stationId,
-        stationTitle: tideStationMeta.stationTitle,
-        parameterId: tideStationMeta.parameterId,
-        source: 'NRW',
-      },
-    ],
-    freshness,
-    current: {
-      riverLevelM: Number(riverLatest.value.toFixed(3)),
-      riverTrendMPerHour: Number(riverTrend.toFixed(4)),
-      tideLevelMAOD: Number(tideLatest.value.toFixed(3)),
-      tideTrendMPerHour: Number(tideTrend.toFixed(4)),
-      ...currentEstimate,
+  const score = riskScore(currentComponents, config.weights);
+  const state = classifyState(score, config.stateThresholds);
+  const current = {
+    ...readings,
+    riskScore: Number(score.toFixed(3)),
+    riskComponents: {
+      tide: Number(currentComponents.tide.toFixed(3)),
+      river: Number(currentComponents.river.toFixed(3)),
+      rain: Number(currentComponents.rain.toFixed(3)),
     },
+    state,
+    reason: formatReason(state),
   };
 
   const forecast = {
-    generatedAt: iso(now),
+    generatedAt,
     horizonHours: forecastHours.length,
     hours: forecastHours,
   };
 
-  return { live, forecast };
+  return { live: { ...live, current }, forecast };
 }

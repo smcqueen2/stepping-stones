@@ -9,12 +9,14 @@ Implemented 7 November 2026. The GitHub Pages site now reads official flood warn
 | Ewenny at Keepers Lodge, station **4099**, parameter **64** | Preferred home-page river number and twelve-hour observed graph; also detailed Readings | River level in **m**. The inspected feed supplies no datum; do not assume AOD or depth over the stones. |
 | Ogmore at Penybont, station **4115**, parameter **112** | Separate downstream reading/trend/time in Readings | Tidal-influenced **river** level in **m**, datum unspecified by the feed. Not coastal tide height. |
 | Ogmore at Bridgend, station **4083**, parameter **110** | Existing environmental model input; explicitly labelled Model river in Readings | Existing river-level scale, unchanged. Not silently substituted into the local Ewenny tile. |
-| Existing regional NRW coastal gauge (Newport preferred) | Existing tide graph and environmental model input | Observed **mAOD**; never equated to local river metres. |
+| Regional NRW coastal gauge: Newport **72839** / **10254**, Avonmouth Portbury **72639** / **10245**, Ilfracombe **72439** / **10249** | Existing tide graph and environmental model input, in fallback order | Tide Level in **mAOD**. Local river gauges use their own measurement scales. |
 | Existing Open-Meteo Marine coastal model | Existing approximate high/low guide/countdown | Estimated coastal timings; its MSL output does not enter the crossing calculation. |
 
 Live feed checks returned both local stations online, River Level parameters 64/112, unit `m`. Station metadata is validated against the expected station/parameter/type/unit before accepting the series. Null/blank/non-numeric and future observations are excluded. Failure leaves that station unavailable; it does not invent zero, borrow another station's datum or interrupt the other feeds. Each local reading ages independently, using the existing 120-minute gauge expiry. The local river graph uses the same actual-reading sampling, gap handling and per-graph scale as before.
 
 The risk model uses Bridgend, the regional tide gauge and rainfall. It normalises the previous 48 hours of observations and applies weights, trend extrapolation, a rainfall coefficient and classification thresholds. Calibrating with Keepers Lodge or Penybont requires timestamped observations at the crossing, documented station datums and model versions, and separate validation. [Community observations](community-reports.md)
+
+Each model gauge must match its configured NRW station, parameter, measurement type and unit. The model uses at least eight distinct observations with explicit time zones from the 48 hours ending at the captured run time. Tide selection follows the configured order until it finds a gauge with fresh, validated observations. If all eligible tide readings are stale, the most recent is retained for reference. A missing or stale model gauge makes the crossing estimate and forecast unavailable. The site can still show independently available readings, coastal tide times and official warnings.
 
 ## Official warning API
 

@@ -96,11 +96,12 @@ describe('lazy tide metadata fetching', () => {
     expect(await loadPreferredTideStation(specs, load, 120, now)).toEqual(pickPreferredTideStation(candidates, 120, now));
     expect(load).toHaveBeenCalledTimes(3);
   });
-  it('skips missing metadata, preserves priority order and fails when no source can be used', async () => {
+  it('skips missing and future readings and preserves priority order', async () => {
     const load = vi.fn().mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce({ ...specs[1], latestTime: '2026-11-10T11:30:00Z' });
     expect((await loadPreferredTideStation([...specs].reverse(), load, 120, now)).station.stationId).toBe(72639);
     expect(load.mock.calls.map(call => call[0].stationId)).toEqual([72839, 72639]);
-    await expect(loadPreferredTideStation(specs, async () => undefined, 120, now)).rejects.toThrow('No tide station');
+    const future = async (spec: typeof specs[number]) => ({ ...spec, latestTime: '2026-11-10T12:15:00Z' });
+    await expect(loadPreferredTideStation(specs, future, 120, now)).resolves.toBeUndefined();
   });
 });

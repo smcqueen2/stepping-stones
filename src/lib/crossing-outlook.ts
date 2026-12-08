@@ -18,10 +18,11 @@ const fullClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', 
 const stateClass: Record<StateLabel, string> = { 'Likely Passable': 'state-good', Caution: 'state-caution', 'Likely Unpassable': 'state-bad' };
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const rainfallUnavailable = 'Rainfall data is unavailable.';
+const gaugesUnavailable = 'River or tide gauge data is unavailable.';
 
 /** Count elapsed time in an open tab, rather than trusting a frozen age flag. */
 export function readingAge(live: LivePayload, now = Date.now()): number {
-  const observed = Date.parse(live.freshness.oldestObservationAt ?? live.freshness.latestObservationAt);
+  const observed = Date.parse(live.freshness.oldestObservationAt ?? live.freshness.latestObservationAt ?? '');
   const generated = Date.parse(live.generatedAt);
   if (!Number.isFinite(observed) || !Number.isFinite(generated) || observed > now + 10 * minute || generated > now + 10 * minute) return Infinity;
   const stored = finite(live.freshness.ageMinutes) ? live.freshness.ageMinutes : Infinity;
@@ -39,13 +40,17 @@ export function selectOutlook(data: OutlookData, selection: OutlookSelection = 0
   const live = data.live;
   const unavailable = (state: string, detail: string, stale = false): Outlook => ({ available: false, state, detail, stale });
   if (!live) return unavailable(data.loaded ? 'Data unavailable' : 'Loading conditions…', 'Fresh readings are needed to show the crossing outlook.');
+  const current = live.current;
   const age = readingAge(live, now);
   const staleAfter = data.config?.freshness.staleAfterMinutes ?? 120;
+  if (Number.isFinite(age) && (live.freshness.stale || age > staleAfter)) {
+    return unavailable('Data out of date', `The oldest gauge reading is ${age} minutes old. Check conditions on site.`, true);
+  }
+  if (current.unavailableReason) {
+    return unavailable('Outlook unavailable', current.unavailableReason === 'gauges' ? gaugesUnavailable : rainfallUnavailable);
+  }
   if (!Number.isFinite(age)) return unavailable('Data unavailable', 'The reading timestamp could not be verified.');
-  if (live.freshness.stale || age > staleAfter) return unavailable('Data out of date', `The oldest gauge reading is ${age} minutes old. Check conditions on site.`, true);
-  const current = live.current;
-  if (current.unavailableReason === 'rainfall') return unavailable('Outlook unavailable', rainfallUnavailable);
-  let score: number, state: StateLabel, river: number, tide: number, at: number;
+  let score: number, state: StateLabel, river: number | null, tide: number | null, at: number;
   let components: RiskComponents | undefined;
   if (selection === 0) {
     ({ riskScore: score, state, riverLevelM: river, tideLevelMAOD: tide } = current);
@@ -171,7 +176,7 @@ export function installCrossingOutlook() {
     renderWaterLevels(now);
     const outlook = selectOutlook(data, selection, now);
     const current = selectOutlook(data, 0, now);
-    const missingRain = data.live?.current.unavailableReason === 'rainfall';
+    const unavailableDetail = data.live?.current.unavailableReason && !current.available ? current.detail : '';
     warningData = retainWarningState(data.monitoring?.floodWarnings, warningData, now);
     const warning = floodWarningSummary(warningData, now, data.monitoringUpdateFailed);
     if (chart) {
@@ -189,8 +194,8 @@ export function installCrossingOutlook() {
         renderForecastChart(chart, now, window, thresholds, data.live?.sourceStations ?? [], warning);
       } else {
         chart.textContent = !data.loaded ? 'Loading forecast…' : !current.available && current.stale
-          ? 'Forecast readings are out of date.' : missingRain
-            ? `Forecast unavailable. ${rainfallUnavailable}` : 'Forecast unavailable.';
+          ? 'Forecast readings are out of date.' : unavailableDetail
+            ? `Forecast unavailable. ${unavailableDetail}` : 'Forecast unavailable.';
       }
     }
     const advice = applyWarningAdvice(outlook, warning);
@@ -200,7 +205,7 @@ export function installCrossingOutlook() {
     label('outlook-state', advice?.state ?? outlook.state, advice?.style ?? (outlook.available ? outlook.state : undefined));
     text('outlook-description', advice?.detail ?? (outlook.available ? crossingReason(outlook.components, data.config?.weights) : outlook.detail));
     const modelResult = advice ? `Model estimate: ${outlook.state}. NRW advice takes priority.` : 'Estimate uses Bridgend and regional tide readings.';
-    text('outlook-model-result', missingRain ? (advice ? rainfallUnavailable : '') : modelResult);
+    text('outlook-model-result', unavailableDetail ? (advice ? unavailableDetail : '') : modelResult);
     text('outlook-horizon', selection === 0 ? 'Now' : outlook.available ? clock.format(outlook.at) : `+${selection / 60} hours`);
     const generated = Date.parse(data.live?.generatedAt ?? '');
     text('outlook-as-of', data.updateFailed ? 'Data update delayed.' : '');
@@ -222,7 +227,7 @@ export function installCrossingOutlook() {
     text('outlook-freshness', current.available ? `Oldest gauge reading ${current.ageMinutes} min ago.` : current.state);
     if (data.live) {
       const value = data.live.current;
-      const trend = (n: number) => !finite(n) ? 'Unavailable' : Math.abs(n) < .005 ? 'Steady' : `${n > 0 ? 'Rising' : 'Falling'} (${n >= 0 ? '+' : ''}${n.toFixed(3)} m/h)`;
+      const trend = (n: number | null) => !finite(n) ? 'Unavailable' : Math.abs(n) < .005 ? 'Steady' : `${n > 0 ? 'Rising' : 'Falling'} (${n >= 0 ? '+' : ''}${n.toFixed(3)} m/h)`;
       text('river-value', finite(value.riverLevelM) ? `${value.riverLevelM.toFixed(3)} m` : '--');
       text('tide-value', finite(value.tideLevelMAOD) ? `${value.tideLevelMAOD.toFixed(3)} mAOD` : '--');
       text('river-trend', trend(value.riverTrendMPerHour));

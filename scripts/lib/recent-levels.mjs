@@ -1,11 +1,11 @@
 /** Share immutable timestamp parsing within one build, never across scheduled runs. */
-export function createTimestampParser() {
+export function createTimestampParser(parse = Date.parse) {
   const parsed = new Map();
   return value => {
-    if (typeof value !== 'string') return Date.parse(value);
+    if (typeof value !== 'string') return parse(value);
     const cached = parsed.get(value);
     if (cached !== undefined) return cached;
-    const epoch = Date.parse(value);
+    const epoch = parse(value);
     parsed.set(value, epoch);
     return epoch;
   };

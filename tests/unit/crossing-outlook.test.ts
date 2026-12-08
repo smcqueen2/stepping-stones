@@ -143,31 +143,38 @@ describe('forecast overlay controls', () => {
   afterEach(() => { controller.dispose(); vi.restoreAllMocks(); vi.useRealTimers(); document.body.innerHTML = ''; });
   const click = (n: number) => document.querySelector<HTMLButtonElement>(`[data-outlook-minutes="${n}"]`)!.click();
   const state = () => document.getElementById('outlook-state')!;
-  it('withdraws estimates on missing rainfall and keeps readings and official warnings visible', () => {
+  it.each([
+    ['rainfall', 'Rainfall data is unavailable.'],
+    ['gauges', 'River or tide gauge data is unavailable.'],
+  ] as const)('withdraws estimates on missing %s and keeps independent readings and official warnings visible', (unavailableReason, reason) => {
     const chart = document.getElementById('forecast-chart')!;
     expect(chart.querySelector('svg')).not.toBeNull();
     click(60);
     const interrupted = fixture();
     interrupted.live!.current = {
       ...interrupted.live!.current, riskComponents: undefined, riskScore: null, state: null,
-      unavailableReason: 'rainfall', reason: 'Rainfall data is unavailable.',
+      unavailableReason, reason,
     };
+    if (unavailableReason === 'gauges') {
+      Object.assign(interrupted.live!.current, { riverLevelM: null, tideLevelMAOD: null });
+      Object.assign(interrupted.live!.freshness, { oldestObservationAt: null, latestObservationAt: null, ageMinutes: null });
+    }
     // An older forecast may still be held by the client.
     controller.setData(interrupted);
     expect(state().textContent).toBe('Outlook unavailable');
-    expect(document.getElementById('outlook-description')!.textContent).toBe('Rainfall data is unavailable.');
+    expect(document.getElementById('outlook-description')!.textContent).toBe(reason);
     expect(chart.querySelector('svg')).toBeNull();
-    expect(chart.textContent).toBe('Forecast unavailable. Rainfall data is unavailable.');
+    expect(chart.textContent).toBe(`Forecast unavailable. ${reason}`);
     expect(document.querySelector<HTMLButtonElement>('[data-outlook-minutes="60"]')!.disabled).toBe(true);
     expect(document.getElementById('river-glance-value')!.textContent).toBe('0.27');
-    expect(document.getElementById('tide-value')!.textContent).toBe('-1.200 mAOD');
+    expect(document.getElementById('tide-value')!.textContent).toBe(unavailableReason === 'rainfall' ? '-1.200 mAOD' : '--');
     expect(document.getElementById('tide-glance-high')!.textContent).toContain('High');
 
     interrupted.monitoring!.floodWarnings = { status: 'available', attemptedAt: iso(0), checkedAt: iso(0), warnings: [warningFixture(now)] };
     controller.setData(interrupted);
     expect(state().textContent).toBe('Do not cross');
     expect(document.getElementById('nrw-warning-title')!.textContent).toBe('NRW Flood Warning');
-    expect(document.getElementById('outlook-model-result')!.textContent).toBe('Rainfall data is unavailable.');
+    expect(document.getElementById('outlook-model-result')!.textContent).toBe(reason);
 
     const recovered = fixture();
     recovered.monitoring!.floodWarnings = { status: 'available', attemptedAt: iso(1), checkedAt: iso(1), warnings: [] };
