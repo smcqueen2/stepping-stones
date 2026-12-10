@@ -1,9 +1,12 @@
-function ageOf(latestTime, now) {
-  const age = (now - Date.parse(latestTime)) / 60_000;
+interface StationPriority { stationId: number; priority: number }
+type TideCandidate = StationPriority & { latestTime: string };
+
+function ageOf(latestTime: string | undefined, now: number) {
+  const age = (now - Date.parse(latestTime ?? '')) / 60_000;
   return Number.isFinite(age) && age >= 0 ? age : undefined;
 }
 
-export function pickPreferredTideStation(candidates, staleAfterMinutes, nowIso = new Date().toISOString()) {
+export function pickPreferredTideStation<T extends TideCandidate>(candidates: readonly T[], staleAfterMinutes: number, nowIso = new Date().toISOString()) {
   if (!Array.isArray(candidates) || candidates.length === 0) {
     throw new Error('No tide station candidates provided');
   }
@@ -11,7 +14,7 @@ export function pickPreferredTideStation(candidates, staleAfterMinutes, nowIso =
   const now = Date.parse(nowIso);
 
   const ranked = candidates
-    .flatMap((candidate) => {
+    .flatMap((candidate: T) => {
       const ageMinutes = ageOf(candidate?.latestTime, now);
       return ageMinutes === undefined ? [] : [{
         ...candidate,
@@ -50,13 +53,15 @@ export function pickPreferredTideStation(candidates, staleAfterMinutes, nowIso =
 }
 
 /** A fresh higher-priority station cannot be displaced by a lower-priority candidate. */
-export async function loadPreferredTideStation(specs, loadCandidate, staleAfterMinutes, nowIso) {
-  const candidates = [];
+export async function loadPreferredTideStation<S extends StationPriority, T extends TideCandidate>(
+  specs: readonly S[], loadCandidate: (spec: S) => Promise<T | undefined>, staleAfterMinutes: number, nowIso: string,
+) {
+  const candidates: T[] = [];
   const now = Date.parse(nowIso);
   for (const spec of [...specs].sort((a, b) => a.priority - b.priority)) {
     let candidate;
     try { candidate = await loadCandidate(spec); } catch { continue; }
-    if (ageOf(candidate?.latestTime, now) === undefined) continue;
+    if (!candidate || ageOf(candidate.latestTime, now) === undefined) continue;
     candidates.push(candidate);
     const selected = pickPreferredTideStation(candidates, staleAfterMinutes, nowIso);
     if (!selected.stale) return selected;

@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "stepping-stones-monitoring",
-  "main": "src/monitoring.mjs",
+  "main": "src/monitoring.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
   "preview_urls": false,

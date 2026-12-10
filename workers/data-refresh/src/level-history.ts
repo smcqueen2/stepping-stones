@@ -1,16 +1,26 @@
+import type { RequestInitCfProperties } from '@cloudflare/workers-types';
+
 const stations = { river: 64, tide: 10254 };
 const daysByRange = { '1d': 1, '1w': 7, '1m': 30, '1y': 365 };
 const day = 86_400_000;
 const quarterHour = 900_000;
 
-export async function serveLevelHistory(request, headers, { now = Date.now(), fetcher = fetch } = {}) {
-  const reply = (error, status) => Response.json({ error }, { status, headers });
+type HistoryFetch = (url: URL, init: RequestInit & { cf: RequestInitCfProperties }) => Promise<Response>;
+
+function isKey<T extends object>(object: T, value: string | null): value is Extract<keyof T, string> {
+  return value !== null && Object.hasOwn(object, value);
+}
+
+export async function serveLevelHistory(
+  request: Request, headers: Record<string, string>, { now = Date.now(), fetcher = fetch }: { now?: number; fetcher?: HistoryFetch } = {},
+) {
+  const reply = (error: string, status: number) => Response.json({ error }, { status, headers });
   if (request.method !== 'GET') return reply('Method not allowed', 405);
 
   const params = new URL(request.url).searchParams;
   const role = params.get('gauge');
   const range = params.get('range');
-  if (params.size !== 2 || !Object.hasOwn(stations, role) || !Object.hasOwn(daysByRange, range)) {
+  if (params.size !== 2 || !isKey(stations, role) || !isKey(daysByRange, range)) {
     return reply('Unknown gauge or range', 400);
   }
 

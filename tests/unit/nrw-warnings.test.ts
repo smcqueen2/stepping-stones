@@ -1,5 +1,5 @@
 import feed from '../fixtures/nrw-warning-feed.json';
-import { NRW_WARNING_ENDPOINT, fetchWarnings, parseWarningFeed } from '../../scripts/lib/nrw-warnings.mjs';
+import { NRW_WARNING_ENDPOINT, fetchWarnings, parseWarningFeed } from '../../scripts/lib/nrw-warnings.ts';
 
 const now = new Date('2026-11-07T12:00:00Z');
 const fixture = () => structuredClone(feed);
@@ -90,7 +90,7 @@ it('uses a request header for the subscription key and never exports it', async 
 });
 
 it.each([401, 403, 429, 500])('treats HTTP %i as unavailable while retaining the last known warning', async status => {
-  const previous = { status: 'available', checkedAt: '2026-11-07T11:00:00Z', warnings: parseWarningFeed(fixture(), now) };
+  const previous = { status: 'available' as const, attemptedAt: '2026-11-07T11:00:00Z', checkedAt: '2026-11-07T11:00:00Z', warnings: parseWarningFeed(fixture(), now) };
   const fetcher = vi.fn().mockResolvedValue(new Response('failure', { status }));
   expect(await fetchWarnings({ key: 'fixture', previous, fetcher, now })).toMatchObject({ status: 'unavailable', lastKnown: { checkedAt: previous.checkedAt, warnings: previous.warnings } });
 });

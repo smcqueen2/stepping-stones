@@ -1,13 +1,17 @@
+import type { Mock } from 'vitest';
+import type { ProviderFetch } from '../../scripts/lib/provider-json.ts';
 import { randomUUID } from 'node:crypto';
-import { createReportsWorker, cooldownMs, hourMs, reporterHash } from '../../workers/reports/src/service.mjs';
+import { createReportsWorker, cooldownMs, hourMs, reporterHash, type ReportsEnv } from '../../workers/reports/src/service.ts';
 import { reportsDatabase } from '../helpers/reports-db';
 
 const origin = 'https://smcqueen2.github.io';
 const time = Date.parse('2026-11-11T20:00:00Z');
 let db: ReturnType<typeof reportsDatabase>;
-let env: Record<string, any>;
+let env: ReportsEnv;
+type CheckLimit = NonNullable<ReportsEnv['SUBMISSIONS']>['limit'];
+let limit: Mock<CheckLimit>;
 let clock: number;
-let provider: ReturnType<typeof vi.fn>;
+let provider: Mock<ProviderFetch>;
 let worker: ReturnType<typeof createReportsWorker>;
 const report = () => ({ id: randomUUID(), deviceId: randomUUID(), condition: 2, token: 'fixture-token' });
 const post = (body: unknown, headers: Record<string, string> = {}) => worker.fetch(new Request('https://reports.example/api/reports', {
@@ -16,9 +20,10 @@ const post = (body: unknown, headers: Record<string, string> = {}) => worker.fet
 const get = () => worker.fetch(new Request('https://reports.example/api/reports', { headers: { Origin: origin } }), env);
 beforeEach(() => {
   db = reportsDatabase(); clock = time;
-  env = { REPORTS: db, SUBMISSIONS: { limit: vi.fn().mockResolvedValue({ success: true }) }, ALLOWED_ORIGINS: origin,
+  limit = vi.fn<CheckLimit>().mockResolvedValue({ success: true });
+  env = { REPORTS: db, SUBMISSIONS: { limit }, ALLOWED_ORIGINS: origin,
     TURNSTILE_SITE_KEY: '0x4AAAAAAA-realistic-public-fixture', TURNSTILE_SECRET_KEY: 'not-a-real-secret' };
-  provider = vi.fn().mockImplementation(async () => Response.json({ success: true, hostname: 'smcqueen2.github.io', action: 'stone_observation' }));
+  provider = vi.fn<ProviderFetch>().mockImplementation(async () => Response.json({ success: true, hostname: 'smcqueen2.github.io', action: 'stone_observation' }));
   worker = createReportsWorker({ now: () => clock, fetcher: provider });
 });
 afterEach(() => db.sqlite.close());
@@ -64,6 +69,8 @@ it.each([-1, 5, 2.2, '2', null])('rejects invalid condition %s without calling t
 it('rejects extra fields, client dates, missing identifiers, large bodies and incorrect content types', async () => {
   expect((await post({ ...report(), observedAt: '2020-01-01' })).status).toBe(400);
   expect((await post({ ...report(), deviceId: '' })).status).toBe(400);
+  expect((await post({ ...report(), id: [randomUUID()] })).status).toBe(400);
+  expect((await post({ ...report(), deviceId: [randomUUID()] })).status).toBe(400);
   expect((await post({ ...report(), token: 'x'.repeat(5000) })).status).toBe(413);
   expect((await post(report(), { 'Content-Type': 'text/plain' })).status).toBe(400);
   expect(provider).not.toHaveBeenCalled();
@@ -99,10 +106,10 @@ it('fails closed on missing setup or production test keys and rejects unrelated 
 });
 
 it('honours network burst limits before body processing and never logs or stores raw device/IP identifiers', async () => {
-  env.SUBMISSIONS.limit.mockResolvedValue({ success: false });
+  limit.mockResolvedValue({ success: false });
   expect((await post(report())).status).toBe(429);
   expect(provider).not.toHaveBeenCalled();
-  env.SUBMISSIONS.limit.mockResolvedValue({ success: true });
+  limit.mockResolvedValue({ success: true });
   const body = report(); await post(body);
   const row = db.sqlite.prepare('SELECT * FROM observations').get()!;
   expect(row.reporter_hash).toBe(await reporterHash(body.deviceId));
@@ -113,6 +120,6 @@ it('removes only expired reports during bounded retention cleanup', async () => 
   await post(report());
   clock += 91 * 24 * hourMs;
   await post(report());
-  await worker.scheduled({}, env);
+  await worker.scheduled({ scheduledTime: clock, cron: '0 * * * *', noRetry() {} }, env);
   expect(db.sqlite.prepare('SELECT COUNT(*) AS count FROM observations').get()!.count).toBe(1);
 });

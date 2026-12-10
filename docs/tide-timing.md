@@ -15,7 +15,7 @@ This selects a sea cell near the Ogmore coast, not the inland stepping stones. T
 
 ## Derivation and presentation
 
-`scripts/lib/tide-timing.mjs` detects high/low turning points bracketed by three valid, equally spaced hourly sea-level samples. It estimates a turn with a three-point quadratic interpolation and rounds the result to the nearest half-hour. Nulls and irregular/missing steps cannot create a turn. No arbitrary astronomical period or observed Newport extrema are used to infer these coastal event times.
+`scripts/lib/tide-timing.ts` detects high/low turning points bracketed by three valid, equally spaced hourly sea-level samples. It estimates a turn with a three-point quadratic interpolation and rounds the result to the nearest half-hour. Nulls and irregular/missing steps cannot create a turn. No arbitrary astronomical period or observed Newport extrema are used to infer these coastal event times.
 
 Optional `live.tideTiming` contains provider/location/grid coordinates, generation time, forecast coverage and ordered high/low events. It contains no sea-level heights. The page validates alternating events, plausible 3–9-hour spacing, coverage and a six-hour cache limit before showing guidance; missing/expired timing clears previous text. The marine request has a 15-second timeout, fails independently and is made only during static data generation. No visitor location, browser request, new dependency, account, key or storage service is required.
 

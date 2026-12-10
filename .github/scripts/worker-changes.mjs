@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const localReportFiles = new Set(['workers/reports/wrangler.local.json', 'workers/reports/scripts/integration.mjs']);
 const workflowFiles = new Set(['.github/workflows/deploy-worker.yml', '.github/scripts/worker-changes.mjs',
-  'package.json', 'package-lock.json']);
+  'package.json', 'package-lock.json', 'tsconfig.json']);
 
 export function workerChanges(files) {
   // Reports uses the Wrangler version pinned in the data Worker's lockfile.
@@ -12,7 +12,8 @@ export function workerChanges(files) {
   const sharedChecks = files.some(file => workflowFiles.has(file));
   const data = files.some(file => file.startsWith('workers/data-refresh/')
     || file.startsWith('scripts/lib/') || file === 'data/nrw-warning-areas.json');
-  const reports = sharedTooling || files.some(file => file.startsWith('workers/reports/') && !localReportFiles.has(file));
+  const reports = sharedTooling || files.some(file => file === 'scripts/lib/provider-json.ts'
+    || file.startsWith('workers/reports/') && !localReportFiles.has(file));
   return {
     data, reports,
     check_data: data || sharedChecks,

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "A site to help inform visitors if the ogmore stepping stones are passable",
   "scripts": {
+    "typecheck": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "test": "vitest run",
     "dev": "vite",
     "dev:lan": "vite --host 0.0.0.0 --port 5173 --strictPort",
@@ -18,9 +19,9 @@
     "worker:deploy:ci": "npm --prefix workers/data-refresh run deploy:ci",
     "reports:dev": "node workers/data-refresh/node_modules/wrangler/bin/wrangler.js dev --config workers/reports/wrangler.local.json --ip 127.0.0.1 --port 8788 --inspector-port 9232",
     "reports:migrate:local": "node workers/data-refresh/node_modules/wrangler/bin/wrangler.js d1 migrations apply REPORTS --local --config workers/reports/wrangler.local.json",
-    "reports:check": "node workers/data-refresh/node_modules/wrangler/bin/wrangler.js deploy --dry-run --config workers/reports/wrangler.json --outdir workers/reports/dist",
-    "reports:integration": "node workers/reports/scripts/integration.mjs",
-    "calibrate:observations": "node scripts/calibrate-observations.mjs"
+    "reports:check": "node workers/data-refresh/node_modules/wrangler/bin/wrangler.js deploy --dry-run --config workers/reports/wrangler.json --outdir dist",
+    "reports:integration": "npm run reports:check && node workers/reports/scripts/integration.mjs",
+    "calibrate:observations": "node scripts/calibrate-observations.ts"
   },
   "repository": {
     "type": "git",
@@ -36,6 +37,7 @@
   "homepage": "https://github.com/smcqueen2/stepping-stones#readme",
   "private": true,
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261104.1",
     "@types/node": "^26.1.1",
     "jsdom": "^29.1.1",
     "typescript": "^5.6.3",

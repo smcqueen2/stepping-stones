@@ -1,4 +1,4 @@
-import { projectRiverReading, rainfallWindow } from '../../scripts/lib/forecast-window.mjs';
+import { projectRiverReading, rainfallWindow } from '../../scripts/lib/forecast-window.ts';
 
 const start = Date.parse('2026-10-24T00:00:00Z');
 const now = new Date('2026-10-24T16:40:00Z');
@@ -25,12 +25,12 @@ describe('future forecast generation', () => {
       { timestamp: '2026-10-24T17:00:00.000Z', rainfallMm: 0, precipitationProbabilityPct: 0 },
       { timestamp: '2026-10-24T18:00:00.000Z', rainfallMm: 2, precipitationProbabilityPct: 30 },
     ]);
-    expect(result.at(-1).timestamp).toBe('2026-10-25T16:00:00.000Z');
+    expect(result.at(-1)?.timestamp).toBe('2026-10-25T16:00:00.000Z');
   });
 
   it('includes a row exactly on the hour and has a full window after 23:00 UTC', () => {
     expect(rainfallWindow(hours(), new Date('2026-10-24T23:00:00Z'))[0].timestamp).toBe('2026-10-24T23:00:00.000Z');
-    expect(rainfallWindow(hours(), new Date('2026-10-24T23:40:00Z')).at(-1).timestamp).toBe('2026-10-25T23:00:00.000Z');
+    expect(rainfallWindow(hours(), new Date('2026-10-24T23:40:00Z')).at(-1)?.timestamp).toBe('2026-10-25T23:00:00.000Z');
   });
 
   it.each(['missing first hour', 'duplicate and gap', 'extra duplicate', 'short window'])('rejects %s', problem => {

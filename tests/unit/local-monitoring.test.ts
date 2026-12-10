@@ -1,4 +1,4 @@
-import { LOCAL_STATIONS, fetchLocalGauge } from '../../scripts/lib/local-monitoring.mjs';
+import { LOCAL_STATIONS, fetchLocalGauge } from '../../scripts/lib/local-monitoring.ts';
 import { localGaugeStatus } from '../../src/lib/local-monitoring';
 import { monitoringFixture } from '../fixtures/monitoring';
 
@@ -12,7 +12,7 @@ it('uses Keepers Lodge parameter 64 with real observations/history and its own d
   expect(gauge).toMatchObject({ stationId: 4099, parameterId: 64, unit: 'm', datum: 'unspecified', status: 'available' });
   expect(gauge.value).toBeCloseTo(.211);
   expect(fetchJson.mock.calls[1][0]).toContain('parameterId=64');
-  expect(gauge.history.points).toHaveLength(12);
+  expect(gauge.history?.points).toHaveLength(12);
   expect(gauge.observedAt).toBe('2026-11-07T11:45:00.000Z');
   expect(gauge.trendMPerHour).toBe(.004);
   expect(LOCAL_STATIONS.downstream).toMatchObject({ stationId: 4115, parameterId: 112 });
@@ -26,8 +26,8 @@ it.each([LOCAL_STATIONS.ewenny, LOCAL_STATIONS.downstream])('uses the smaller wi
   expect(new URL(fetchJson.mock.calls[1][0]).searchParams.get('from')).toBe('2026-11-07T00:00:00.000Z');
   expect(gauge).toMatchObject({ status: 'available', stationId: spec.stationId, parameterId: spec.parameterId,
     observedAt: '2026-11-07T11:45:00.000Z', value: .391, trendMPerHour: .004 });
-  expect(gauge.history.points).toHaveLength(48);
-  expect(gauge.history.points[0]).toEqual({ time: '2026-11-07T00:00:00.000Z', value: .344 });
+  expect(gauge.history?.points).toHaveLength(48);
+  expect(gauge.history?.points[0]).toEqual({ time: '2026-11-07T00:00:00.000Z', value: .344 });
   expect(gauge.history).toMatchObject({ from: '2026-11-07T00:00:00.000Z', to: now.toISOString() });
 });
 
@@ -39,7 +39,7 @@ it('retrieves the original range when half-hour readings need more than 12 hours
   expect(new URL(fetchJson.mock.calls[2][0]).searchParams.get('from')).toBe('2026-11-05T12:00:00.000Z');
   expect(gauge).toMatchObject({ status: 'available', observedAt: '2026-11-07T11:30:00.000Z', trendMPerHour: .002 });
   expect(gauge.value).toBe(full.data.at(-1)?.y);
-  expect(gauge.history.points).toHaveLength(24);
+  expect(gauge.history?.points).toHaveLength(24);
 });
 
 it('counts unique past observations rather than duplicates or future rows when choosing the range', async () => {
@@ -61,7 +61,7 @@ it('retains the real stale observation when no readings fall in the shorter wind
   const fetchJson = vi.fn().mockResolvedValueOnce(metadata()).mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: old });
   const gauge = await fetchLocalGauge(LOCAL_STATIONS.ewenny, fetchJson, now);
   expect(gauge).toMatchObject({ status: 'available', observedAt: '2026-11-06T11:45:00.000Z', trendMPerHour: .004 });
-  expect(gauge.history.points).toEqual([]);
+  expect(gauge.history?.points).toEqual([]);
   expect(localGaugeStatus(gauge, 'ewenny', now.getTime())).toMatchObject({ stale: true, available: false });
 });
 

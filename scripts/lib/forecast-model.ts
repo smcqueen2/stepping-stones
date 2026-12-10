@@ -1,10 +1,15 @@
+import type { ConfigPayload, LevelPoint, RiskComponents, StateLabel } from '../../src/lib/types.ts';
+
+type TideExtremum = LevelPoint & { type: 'high' | 'low' };
+type TideSample = Omit<TideExtremum, 'value'> & { value?: unknown };
+
 export const DEFAULT_SEMIDIURNAL_HOURS = 12.42;
 
-export function clamp(value, min = 0, max = 1) {
+export function clamp(value: number, min = 0, max = 1) {
   return Math.min(max, Math.max(min, value));
 }
 
-export function classifyState(score, thresholds) {
+export function classifyState(score: number, thresholds: ConfigPayload['stateThresholds']): StateLabel {
   if (score < thresholds.likelyPassableMax) {
     return 'Likely Passable';
   }
@@ -14,14 +19,14 @@ export function classifyState(score, thresholds) {
   return 'Likely Unpassable';
 }
 
-export function normalizeToRange(value, min, max) {
+export function normalizeToRange(value: number, min: number, max: number) {
   if (Number.isNaN(value) || max <= min) {
     return 0.5;
   }
   return clamp((value - min) / (max - min));
 }
 
-export function linearTrendPerHour(points, parseTime = Date.parse) {
+export function linearTrendPerHour(points: readonly LevelPoint[], parseTime: (time: string) => number = Date.parse) {
   if (!Array.isArray(points) || points.length < 2) {
     return 0;
   }
@@ -48,8 +53,8 @@ export function linearTrendPerHour(points, parseTime = Date.parse) {
   return denominator === 0 ? 0 : numerator / denominator;
 }
 
-export function detectExtrema(points) {
-  const extrema = [];
+export function detectExtrema(points: readonly LevelPoint[]): TideExtremum[] {
+  const extrema: TideExtremum[] = [];
 
   for (let i = 1; i < points.length - 1; i += 1) {
     const prev = points[i - 1].value;
@@ -68,7 +73,7 @@ export function detectExtrema(points) {
   return extrema;
 }
 
-export function median(numbers) {
+export function median(numbers: readonly number[]) {
   if (!numbers.length) {
     return 0;
   }
@@ -83,7 +88,7 @@ export function median(numbers) {
   return sorted[mid];
 }
 
-export function semidiurnalIntervalHours(extrema) {
+export function semidiurnalIntervalHours(extrema: readonly TideExtremum[]) {
   const highTimes = extrema.filter((e) => e.type === 'high').map((e) => Date.parse(e.time));
   const lowTimes = extrema.filter((e) => e.type === 'low').map((e) => Date.parse(e.time));
 
@@ -95,8 +100,8 @@ export function semidiurnalIntervalHours(extrema) {
 }
 
 /** Prepare tidal parameters once for a batch of forecast hours. */
-export function createTideProjector(extrema, fallbackMean, fallbackAmplitude) {
-  const sortedExtrema = extrema.filter((point) => Number.isFinite(point?.value))
+export function createTideProjector(extrema: readonly TideSample[], fallbackMean: number, fallbackAmplitude: number) {
+  const sortedExtrema = extrema.filter((point): point is TideExtremum => typeof point?.value === 'number' && Number.isFinite(point.value))
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
   if (!sortedExtrema.length) {
     return () => fallbackMean;
@@ -111,7 +116,7 @@ export function createTideProjector(extrema, fallbackMean, fallbackAmplitude) {
   const amplitude = Number.isFinite(ampFromExtrema) && ampFromExtrema > 0 ? ampFromExtrema : fallbackAmplitude;
 
   const referenceTime = Date.parse(reference.time);
-  return targetTimeIso => {
+  return (targetTimeIso: string) => {
     const dtHours = (Date.parse(targetTimeIso) - referenceTime) / 3600000;
     const cosine = Math.cos((2 * Math.PI * dtHours) / intervalHours);
     const phase = reference.type === 'high' ? cosine : -cosine;
@@ -120,7 +125,7 @@ export function createTideProjector(extrema, fallbackMean, fallbackAmplitude) {
   };
 }
 
-export function riskScore(components, weights) {
+export function riskScore(components: RiskComponents, weights: ConfigPayload['weights']) {
   return clamp(
     components.tide * weights.tide + components.river * weights.river + components.rain * weights.rain,
   );

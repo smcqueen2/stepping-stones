@@ -192,11 +192,22 @@ Build the site:
 npm run build
 ```
 
-Run tests:
+Check the frontend, Worker entry points, shared model code and tests with the same strict TypeScript command that CI runs.
 
 ```bash
+npm run typecheck
 npm test
 ```
+
+The Workers use Wrangler to bundle TypeScript and Cloudflare's pinned development-only types to check platform bindings. Deployment and diagnostic commands in `workers/*/scripts/` and archived design generators remain Node JavaScript. Use Node 22.18 or later in the Node 22 line for the calibration command, which imports the model's TypeScript directly.
+
+```bash
+npm run worker:install
+npm run worker:check
+npm run reports:integration
+```
+
+The reports integration command bundles the Worker and exercises the bundle against local D1.
 
 ## Observation feedback loop
 

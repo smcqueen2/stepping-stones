@@ -1,12 +1,13 @@
 import { workerChanges } from '../../.github/scripts/worker-changes.mjs';
 
 it('keeps tests, frontend and calibration edits out of production deployments', () => {
-  expect(workerChanges(['tests/unit/model.test.ts', 'src/lib/report-contract.ts', 'scripts/calibrate-observations.mjs']))
+  expect(workerChanges(['tests/unit/model.test.ts', 'src/lib/report-contract.ts', 'scripts/calibrate-observations.ts']))
     .toEqual({ data: false, reports: false, check_data: false, check_reports: false });
 });
 
 it.each([
-  ['scripts/lib/model-data.mjs', true, false],
+  ['scripts/lib/model-data.ts', true, false],
+  ['scripts/lib/provider-json.ts', true, true],
   ['data/nrw-warning-areas.json', true, false],
   ['workers/data-refresh/wrangler.monitoring.json', true, false],
   ['workers/data-refresh/package.json', true, false],

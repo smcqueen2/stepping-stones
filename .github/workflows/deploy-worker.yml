@@ -66,7 +66,7 @@ jobs:
 
       - run: npm ci
       - run: npm test -- --maxWorkers=2
-      - run: npx --no-install tsc --noEmit
+      - run: npm run typecheck
       - name: Install pinned Worker tooling
         if: steps.changes.outputs.check_data == 'true' || steps.changes.outputs.check_reports == 'true'
         run: npm run worker:install
@@ -75,9 +75,7 @@ jobs:
         run: npm run worker:check
       - name: Bundle and test reports Worker
         if: steps.changes.outputs.check_reports == 'true'
-        run: |
-          npm run reports:check
-          npm run reports:integration
+        run: npm run reports:integration
 
   deploy_data:
     name: Deploy data Workers

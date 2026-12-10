@@ -1,16 +1,22 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyState } from './lib/forecast-model.mjs';
+import type { StateLabel } from '../src/lib/types.ts';
+import config from '../workers/data-refresh/model-config.json' with { type: 'json' };
+import { classifyState } from './lib/forecast-model.ts';
+import { asArray, asRecord, finiteNumber } from './lib/provider-json.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 const observationsPath = process.argv[2] || path.join(rootDir, 'data/observations.json');
-const configPath = path.join(rootDir, 'workers/data-refresh/model-config.json');
 
-function statePenalty(predicted, observed) {
+function isCrossingState(value: unknown): value is StateLabel {
+  return value === 'Likely Passable' || value === 'Caution' || value === 'Likely Unpassable';
+}
+
+function statePenalty(predicted: StateLabel, observed: StateLabel) {
   if (predicted === observed) return 0;
   if (
     (predicted === 'Likely Passable' && observed === 'Likely Unpassable') ||
@@ -22,19 +28,13 @@ function statePenalty(predicted, observed) {
 }
 
 async function main() {
-  const [configText, observationsText] = await Promise.all([
-    fs.readFile(configPath, 'utf-8'),
-    fs.readFile(observationsPath, 'utf-8'),
-  ]);
-
-  const config = JSON.parse(configText);
-  const observations = JSON.parse(observationsText);
-
-  const validRows = observations.filter(
-    (row) =>
-      Number.isFinite(row.riskScoreAtTime) &&
-      ['Likely Passable', 'Caution', 'Likely Unpassable'].includes(row.observedState),
-  );
+  const observations = asArray(JSON.parse(await fs.readFile(observationsPath, 'utf-8')));
+  if (!observations) throw new Error('Expected an array of reviewed observations');
+  const validRows = observations.flatMap(value => {
+    const row = asRecord(value);
+    if (!finiteNumber(row?.riskScoreAtTime) || !isCrossingState(row.observedState)) return [];
+    return [{ riskScoreAtTime: row.riskScoreAtTime, observedState: row.observedState }];
+  });
 
   if (!validRows.length) {
     console.log('No valid observations. Expect rows with riskScoreAtTime and observedState.');

@@ -1,4 +1,4 @@
-import { advanceWarningHistory } from '../../workers/data-refresh/src/warning-history.mjs';
+import { advanceWarningHistory } from '../../workers/data-refresh/src/warning-history.ts';
 import { chartWarningPeriods } from '../../src/lib/level-warning-periods';
 import type { FloodWarning, FloodWarnings, WarningPeriod } from '../../src/lib/types';
 import { warningFixture } from '../fixtures/monitoring';
@@ -40,7 +40,7 @@ it('does not infer the severity of a withdrawal first seen after the alert or me
 });
 
 it('prunes older periods and leaves wider coastal alerts out of river history', () => {
-  const expired = { areaId: alert.areaId, severity: 3,
+  const expired: WarningPeriod = { areaId: alert.areaId, severity: 3,
     from: '2025-11-29T10:00:00Z', to: '2025-11-30T10:00:00Z' };
   const coast = { ...alert, areaId: '102WABT04' };
   expect(advanceWarningHistory([expired], undefined, checked(0, [coast]), now)).toEqual([]);

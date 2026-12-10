@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { historicalChart, installLevelHistory } from '../../src/lib/level-history';
 import { renderLevelChart } from '../../src/lib/level-graphs';
-import { serveLevelHistory } from '../../workers/data-refresh/src/level-history.mjs';
+import { serveLevelHistory } from '../../workers/data-refresh/src/level-history.ts';
 
 const now = Date.parse('2026-11-22T12:00:00Z');
 const hour = 3_600_000;

@@ -1,4 +1,4 @@
-import { buildModelData } from '../../scripts/lib/model-data.mjs';
+import { buildModelData } from '../../scripts/lib/model-data.ts';
 import config from '../../workers/data-refresh/model-config.json';
 import type { SourceStation } from '../../src/lib/types';
 
@@ -81,8 +81,8 @@ it.each([
   });
   expect(live.current).not.toHaveProperty('riskComponents');
   expect(live.freshness).toMatchObject({ stale: false, oldestObservationAt: '2026-11-10T11:45:00.000Z' });
-  expect(live.recentLevels.river.length).toBeGreaterThan(0);
-  expect(live.tideTiming.events.length).toBeGreaterThan(0);
+  expect(live.recentLevels?.river.length).toBeGreaterThan(0);
+  expect(live.tideTiming?.events.length).toBeGreaterThan(0);
   expect(forecast).toEqual({ generatedAt: now.toISOString(), horizonHours: 0, hours: [] });
 });
 
@@ -97,7 +97,7 @@ it.each([[0, 0, 0], [5, 100, 1]])('scores verified %s mm of rainfall at %s perce
     return Response.json(body);
   };
   const { live, forecast } = await buildModelData({ config, now, fetcher });
-  expect(live.current.riskComponents.rain).toBe(component);
+  expect(live.current.riskComponents?.rain).toBe(component);
   expect(live.current.riskScore).toBeTypeOf('number');
   expect(live.current).not.toHaveProperty('unavailableReason');
   expect(forecast.hours).toHaveLength(24);
@@ -126,7 +126,7 @@ it.each([
     riverLevelM: null, tideLevelMAOD: expect.any(Number), riskScore: null, state: null, unavailableReason: 'gauges',
   });
   expect(live.sourceStations.map((station: SourceStation) => station.stationId)).toEqual([72839]);
-  expect(live.tideTiming.events.length).toBeGreaterThan(0);
+  expect(live.tideTiming?.events.length).toBeGreaterThan(0);
   expect(forecast.hours).toEqual([]);
   expect(fetcher).not.toHaveBeenCalledWith(expect.stringContaining('parameterId=110'), expect.anything());
   expect(fetcher).not.toHaveBeenCalledWith(expect.stringContaining('api.open-meteo.com/v1/forecast'), expect.anything());
@@ -181,7 +181,7 @@ it('excludes future, unqualified and out-of-window observations while retaining 
   };
   const { live, forecast } = await buildModelData({ config, now, fetcher });
   expect(live.current).toMatchObject({ riverLevelM: 0, tideLevelMAOD: -.2, riskScore: expect.any(Number) });
-  expect(live.current.riskComponents.river).toBe(0);
+  expect(live.current.riskComponents?.river).toBe(0);
   expect(live.freshness.ageMinutes).toBe(15);
   expect(forecast.hours).toHaveLength(24);
 });
@@ -209,6 +209,6 @@ it('publishes explicit unavailability when no model gauge can be reached', async
   expect(live.freshness).toMatchObject({ ageMinutes: null, oldestObservationAt: null, latestObservationAt: null });
   expect(live.current).toMatchObject({ riskScore: null, state: null, riverLevelM: null, tideLevelMAOD: null, unavailableReason: 'gauges' });
   expect(live.sourceStations).toEqual([]);
-  expect(live.tideTiming.events.length).toBeGreaterThan(0);
+  expect(live.tideTiming?.events.length).toBeGreaterThan(0);
   expect(forecast.hours).toEqual([]);
 });

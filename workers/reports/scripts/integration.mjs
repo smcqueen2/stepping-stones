@@ -9,8 +9,8 @@ const require = createRequire(new URL('../../data-refresh/package.json', import.
 const { Miniflare, Log, LogLevel, convertV4MiniflareOptions } = require('miniflare');
 const origin = 'https://ogmore-stepping-stones.github.io';
 const mf = new Miniflare(convertV4MiniflareOptions({ log: new Log(LogLevel.ERROR),
-  modules: ['index.mjs', 'service.mjs'].map(name => ({ type: 'ESModule', path: fileURLToPath(new URL(`../src/${name}`, import.meta.url)) })),
-  compatibilityDate: '2026-11-01',
+  modules: [{ type: 'ESModule', path: fileURLToPath(new URL('../dist/index.js', import.meta.url)) }],
+  compatibilityDate: configuration.compatibility_date,
   d1Databases: ['REPORTS'],
   ratelimits: { SUBMISSIONS: { namespace_id: '517311', simple: { limit: 20, period: 60 } } },
   bindings: { ALLOWED_ORIGINS: configuration.vars.ALLOWED_ORIGINS, TURNSTILE_SITE_KEY: '0x4AAAAAAA-integration-fixture', TURNSTILE_SECRET_KEY: 'integration-fixture-only' },

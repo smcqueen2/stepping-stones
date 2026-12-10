@@ -1,4 +1,4 @@
-import { coastalTideTiming } from '../../scripts/lib/tide-timing.mjs';
+import { coastalTideTiming } from '../../scripts/lib/tide-timing.ts';
 import { tideSummary } from '../../src/lib/tide-timing';
 import type { TideTiming } from '../../src/lib/types';
 
@@ -62,17 +62,17 @@ describe('hourly coastal forecast timing extraction', () => {
   it('interpolates turning points, rounds to half-hours and retains model provenance', () => {
     const data = coastalTideTiming(response(), iso(0));
     expect(data).toMatchObject({ source: 'Open-Meteo Marine', location: 'Ogmore coast', latitude: 51.458, longitude: -3.708 });
-    expect(data.events[0]).toEqual({ type: 'high', time: iso(-1230) });
-    expect(data.events[1]).toEqual({ type: 'low', time: iso(-870) });
+    expect(data?.events[0]).toEqual({ type: 'high', time: iso(-1230) });
+    expect(data?.events[1]).toEqual({ type: 'low', time: iso(-870) });
     expect(tideSummary(data, now).available).toBe(true);
-    expect(data.events.every((event: { time: string }) => Date.parse(event.time) % 1800000 === 0)).toBe(true);
+    expect(data?.events.every((event: { time: string }) => Date.parse(event.time) % 1800000 === 0)).toBe(true);
   });
   it('does not turn null levels or irregular steps into tide events', () => {
     const missing = response();
     missing.hourly.sea_level_height_msl[3] = null as unknown as number;
-    expect(coastalTideTiming(missing, iso(0)).events[0].type).toBe('low');
+    expect(coastalTideTiming(missing, iso(0))?.events[0].type).toBe('low');
     const gap = response(); gap.hourly.time[3] += 1200;
-    expect(coastalTideTiming(gap, iso(0)).events[0].type).toBe('low');
+    expect(coastalTideTiming(gap, iso(0))?.events[0].type).toBe('low');
   });
   it('rejects wrong units, absent arrays and forecasts without future coverage', () => {
     expect(coastalTideTiming({}, iso(0))).toBeUndefined();

@@ -11,7 +11,7 @@ it('binds the monitoring job to the same namespace without publishing an HTTP en
   const monitoring = deploymentConfig(monitoringTemplate, { accountId, namespaceId });
   expect(monitoring.kv_namespaces).toEqual(model.kv_namespaces);
   expect(monitoring.name).toBe('stepping-stones-monitoring');
-  expect(monitoring.main).toBe('src/monitoring.mjs');
+  expect(monitoring.main).toBe('src/monitoring.ts');
   expect(monitoring.triggers).toEqual(model.triggers);
   expect(monitoring.workers_dev).toBe(false); expect(monitoring.preview_urls).toBe(false);
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { createTimestampParser, gaugeSeries, recentLevels } from '../../scripts/lib/recent-levels.mjs';
-import { linearTrendPerHour } from '../../scripts/lib/forecast-model.mjs';
+import { createTimestampParser, gaugeSeries, recentLevels } from '../../scripts/lib/recent-levels.ts';
+import { linearTrendPerHour } from '../../scripts/lib/forecast-model.ts';
 import { levelLine, renderLevelGraphs } from '../../src/lib/level-graphs';
 import type { LevelPoint, LivePayload } from '../../src/lib/types';
 import { monitoringFixture } from '../fixtures/monitoring';
@@ -22,10 +22,9 @@ describe('observed level history', () => {
   it('does not cache mutable Date objects supplied as timestamps', () => {
     const mutable = new Date(iso(0));
     const parseTime = createTimestampParser();
-    const series = gaugeSeries({ data: [{ x: iso(-60), y: 0 }, { x: mutable, y: 1 }] }, parseTime);
-    expect(linearTrendPerHour(series, parseTime)).toBe(1);
+    expect(parseTime(mutable)).toBe(now);
     mutable.setTime(now + 60 * 60000);
-    expect(linearTrendPerHour(series, parseTime)).toBe(.5);
+    expect(parseTime(mutable)).toBe(now + 60 * 60000);
   });
   it('sorts mixed timestamp formats by their actual instant and retains stable duplicates and bucket choices', () => {
     const series = gaugeSeries({ data: [

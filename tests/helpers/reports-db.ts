@@ -11,9 +11,9 @@ export function reportsDatabase() {
     prepare(sql: string) {
       const statement = sqlite.prepare(sql);
       return { bind: (...values: SQLInputValue[]) => ({
-        all: async () => ({ success: true, results: statement.all(...values) }),
-        first: async () => statement.get(...values) ?? null,
-        run: async () => ({ success: true, meta: statement.run(...values) }),
+        all: async <Row>() => ({ success: true as const, results: statement.all(...values) as Row[] }),
+        first: async <Row>() => (statement.get(...values) as Row | undefined) ?? null,
+        run: async () => ({ success: true as const, meta: statement.run(...values) }),
       }) };
     },
   };

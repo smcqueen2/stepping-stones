@@ -1,4 +1,4 @@
-import { loadPreferredTideStation, pickPreferredTideStation } from '../../scripts/lib/station-selection.mjs';
+import { loadPreferredTideStation, pickPreferredTideStation } from '../../scripts/lib/station-selection.ts';
 
 describe('pickPreferredTideStation', () => {
   const now = '2026-07-19T10:00:00Z';
@@ -77,8 +77,8 @@ describe('lazy tide metadata fetching', () => {
   it('does not fetch unused fallback metadata when the primary is current', async () => {
     const load = vi.fn(async spec => ({ ...spec, latestTime: '2026-11-10T11:45:00Z' }));
     const selected = await loadPreferredTideStation(specs, load, 120, now);
-    expect(selected.station.stationId).toBe(72839);
-    expect(selected.stale).toBe(false);
+    expect(selected?.station.stationId).toBe(72839);
+    expect(selected?.stale).toBe(false);
     expect(load).toHaveBeenCalledTimes(1);
   });
   it('continues after stale or unavailable stations and selects the first fresh fallback', async () => {
@@ -86,8 +86,8 @@ describe('lazy tide metadata fetching', () => {
       .mockRejectedValueOnce(new Error('station unavailable'))
       .mockResolvedValueOnce({ ...specs[2], latestTime: '2026-11-10T11:30:00Z' });
     const selected = await loadPreferredTideStation(specs, load, 120, now);
-    expect(selected.station.stationId).toBe(72439);
-    expect(selected.usedFallback).toBe(true);
+    expect(selected?.station.stationId).toBe(72439);
+    expect(selected?.usedFallback).toBe(true);
     expect(load).toHaveBeenCalledTimes(3);
   });
   it('checks every station before selecting the freshest stale reading', async () => {
@@ -99,7 +99,7 @@ describe('lazy tide metadata fetching', () => {
   it('skips missing and future readings and preserves priority order', async () => {
     const load = vi.fn().mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce({ ...specs[1], latestTime: '2026-11-10T11:30:00Z' });
-    expect((await loadPreferredTideStation([...specs].reverse(), load, 120, now)).station.stationId).toBe(72639);
+    expect((await loadPreferredTideStation([...specs].reverse(), load, 120, now))?.station.stationId).toBe(72639);
     expect(load.mock.calls.map(call => call[0].stationId)).toEqual([72839, 72639]);
     const future = async (spec: typeof specs[number]) => ({ ...spec, latestTime: '2026-11-10T12:15:00Z' });
     await expect(loadPreferredTideStation(specs, future, 120, now)).resolves.toBeUndefined();

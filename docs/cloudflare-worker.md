@@ -44,8 +44,8 @@ New model snapshots omit `live.shortHorizonPrediction`, `config.freshness.severe
 
 - `workers/data-refresh/`: isolated Worker package, pinned Wrangler development tool and lockfile. These dependencies do not enter the website bundle or root production install.
 - `workers/data-refresh/wrangler.json`: quarter-hour Cron, public origin allow-list and placeholder `SNAPSHOTS` KV binding.
-- `workers/data-refresh/src/index.mjs`: scheduled/HTTP entry points; `service.mjs` holds storage and request handling.
-- `scripts/lib/model-data.mjs` / `monitoring-data.mjs`: runtime-independent builders shared by the Worker and existing Node/Actions scripts. The Worker uses native APIs without Node filesystem compatibility.
+- `workers/data-refresh/src/index.ts`: scheduled/HTTP entry points; `service.mjs` holds storage and request handling.
+- `scripts/lib/model-data.ts` / `scripts/lib/monitoring-data.ts`: runtime-independent builders shared with the tests. The calibration command uses the same risk classification function. The Worker uses native APIs without Node filesystem compatibility.
 - `src/lib/data-source.ts`: optional combined Worker response loading, with the existing four-file route as the default.
 - `.github/workflows/deploy-worker.yml`: validation plus opt-in production deployment.
 - `workers/data-refresh/scripts/prepare-ci-config.mjs`: validates public deployment IDs and writes an ignored CI config; tokens stay in the process environment.

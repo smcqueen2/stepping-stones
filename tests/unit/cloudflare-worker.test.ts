@@ -1,4 +1,4 @@
-import { refreshModelSnapshot, refreshMonitoringSnapshot, serveSnapshot, snapshotKey, monitoringKey } from '../../workers/data-refresh/src/service.mjs';
+import { refreshModelSnapshot, refreshMonitoringSnapshot, serveSnapshot, snapshotKey, monitoringKey } from '../../workers/data-refresh/src/service.ts';
 import { monitoringFixture, warningFixture } from '../fixtures/monitoring';
 import config from '../../workers/data-refresh/model-config.json';
 
@@ -12,8 +12,9 @@ function initial() {
 function monitorRecord() { return { schemaVersion: 1, refreshedAt: earlier, monitoring: monitoringFixture(now.getTime()) }; }
 function environment(model: unknown = null, monitoring: unknown = null) {
   const records = new Map([[snapshotKey, structuredClone(model)], [monitoringKey, structuredClone(monitoring)]]);
-  return { ALLOWED_ORIGINS: 'https://smcqueen2.github.io', NRW_API_KEY: 'fixture-only-private-key', records, SNAPSHOTS: {
-    get: vi.fn(async (key: string) => structuredClone(records.get(key) ?? null)),
+  const get = vi.fn(async (key: string) => structuredClone(records.get(key) ?? null));
+  return { get, ALLOWED_ORIGINS: 'https://smcqueen2.github.io', NRW_API_KEY: 'fixture-only-private-key', records, SNAPSHOTS: {
+    get: async <T>(key: string) => await get(key) as T | null,
     put: vi.fn(async (key: string, body: string) => { records.set(key, JSON.parse(body)); }),
   } };
 }
@@ -26,7 +27,7 @@ it('writes only the model record without reading KV or serialising credentials',
   const model = vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: ['new'] } });
   await refreshModelSnapshot(env, { now, model });
   expect(model).toHaveBeenCalledWith({ config, now });
-  expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
+  expect(env.get).not.toHaveBeenCalled();
   expect(env.SNAPSHOTS.put).toHaveBeenCalledTimes(1);
   expect(env.SNAPSHOTS.put.mock.calls[0][0]).toBe(snapshotKey);
   const published = JSON.parse(env.SNAPSHOTS.put.mock.calls[0][1]);
@@ -43,7 +44,7 @@ it('retains separate active warnings when the model record refreshes', async () 
     warnings: [warningFixture(now.getTime())] };
   const env = environment(initial(), previous);
   await refreshModelSnapshot(env, { now, model: vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: [] } }) });
-  expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
+  expect(env.get).not.toHaveBeenCalled();
   expect(env.records.get(snapshotKey)).not.toHaveProperty('monitoring');
   expect(env.records.get(monitoringKey)).toEqual(previous);
   const result = await (await serveSnapshot(request(), env)).json();
@@ -55,7 +56,7 @@ it('refreshes the model independently even if the monitoring record is malformed
   const old = initial(); const env = environment(old, { schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
   const model = vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: [] } });
   await refreshModelSnapshot(env, { now, model });
-  expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
+  expect(env.get).not.toHaveBeenCalled();
   expect(env.records.get(snapshotKey)).toMatchObject({ refreshedAt: now.toISOString() });
   expect(env.records.get(monitoringKey)).toEqual({ schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
   expect((await serveSnapshot(request(), env)).status).toBe(503);
@@ -68,7 +69,7 @@ it('writes only the monitoring record and restores the last warning from its own
   expect(monitoring).toHaveBeenCalledWith({ key: env.NRW_API_KEY, previous: previous.monitoring.floodWarnings, now });
   expect(env.SNAPSHOTS.put.mock.calls[0][0]).toBe(monitoringKey);
   expect(env.records.get(snapshotKey)).toEqual(old);
-  expect(env.SNAPSHOTS.get).toHaveBeenCalledTimes(1);
+  expect(env.get).toHaveBeenCalledTimes(1);
 });
 
 it('starts a fresh monitoring record when there is no previous monitoring data', async () => {
@@ -77,7 +78,7 @@ it('starts a fresh monitoring record when there is no previous monitoring data',
   const monitoring = vi.fn().mockResolvedValue(payload);
   await refreshMonitoringSnapshot(env, { now, monitoring });
   expect(monitoring).toHaveBeenCalledWith({ key: env.NRW_API_KEY, previous: undefined, now });
-  expect(env.SNAPSHOTS.get.mock.calls.map(call => call[0])).toEqual([monitoringKey]);
+  expect(env.get.mock.calls.map(call => call[0])).toEqual([monitoringKey]);
   expect(env.records.get(monitoringKey)).toMatchObject({ monitoring: payload });
   expect(env.records.get(snapshotKey)).toEqual(old);
 });
@@ -116,7 +117,7 @@ it('does not overwrite data or advance clocks if both independent jobs fail', as
 
 it('aborts monitoring before fetching providers if its prior storage cannot be read', async () => {
   const env = environment(initial(), monitorRecord());
-  env.SNAPSHOTS.get.mockRejectedValue(new Error('KV unavailable'));
+  env.get.mockRejectedValue(new Error('KV unavailable'));
   const monitoring = vi.fn();
   await expect(refreshMonitoringSnapshot(env, { now, monitoring })).rejects.toThrow('KV unavailable');
   expect(monitoring).not.toHaveBeenCalled(); expect(env.SNAPSHOTS.put).not.toHaveBeenCalled();
@@ -128,7 +129,7 @@ it('serves only explicit public fields with exact-origin CORS and no provider fe
   const response = await serveSnapshot(request(), env);
   expect(response.status).toBe(200); expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://smcqueen2.github.io');
   expect(response.headers.get('Cache-Control')).toBe('no-store'); expect(await response.text()).not.toContain('not-a-public-field');
-  expect(fetcher).not.toHaveBeenCalled(); expect(env.SNAPSHOTS.get).toHaveBeenCalledTimes(2);
+  expect(fetcher).not.toHaveBeenCalled(); expect(env.get).toHaveBeenCalledTimes(2);
 });
 
 it('can publish model data while leaving warnings unknown until the monitoring job starts', async () => {
@@ -148,7 +149,7 @@ it('can publish monitoring without a model, but returns unavailable when neither
 it('returns a generic unavailable response for unreadable or malformed records instead of assuming no warning', async () => {
   const env = environment(initial(), { schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
   expect((await serveSnapshot(request(), env)).status).toBe(503);
-  env.SNAPSHOTS.get.mockRejectedValueOnce(new Error('private internal detail'));
+  env.get.mockRejectedValueOnce(new Error('private internal detail'));
   const failed = await serveSnapshot(request(), env);
   expect(failed.status).toBe(503); expect(await failed.text()).not.toContain('private internal detail');
 });
@@ -158,7 +159,7 @@ it('rejects unapproved origins and public refresh/write paths, and supports HEAD
   expect((await serveSnapshot(new Request(url, { headers: { Origin: 'https://unrelated.example' } }), env)).status).toBe(403);
   expect((await serveSnapshot(new Request(url, { method: 'POST' }), env)).status).toBe(405);
   expect((await serveSnapshot(new Request('https://test.workers.dev/__scheduled'), env)).status).toBe(404);
-  expect(env.SNAPSHOTS.get).not.toHaveBeenCalled();
+  expect(env.get).not.toHaveBeenCalled();
   const head = await serveSnapshot(new Request(url, { method: 'HEAD' }), env);
   expect(head.status).toBe(200); expect(await head.text()).toBe('');
   const options = await serveSnapshot(new Request(url, { method: 'OPTIONS', headers: { Origin: 'https://smcqueen2.github.io' } }), env);

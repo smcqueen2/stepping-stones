@@ -5,7 +5,7 @@ import {
   linearTrendPerHour,
   riskScore,
   semidiurnalIntervalHours,
-} from '../../scripts/lib/forecast-model.mjs';
+} from '../../scripts/lib/forecast-model.ts';
 
 describe('state classification', () => {
   const thresholds = { likelyPassableMax: 0.45, cautionMax: 0.7 };
