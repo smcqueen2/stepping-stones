@@ -17,14 +17,42 @@ it('projects a 12.5-hour tide from unsorted extrema without mutating the observa
   expect(extrema).toEqual(original);
 });
 
-it('preserves the empty, zero-median and single-extremum fallback behaviour', () => {
-  const time = '2026-11-10T13:00:00Z';
-  const low = { type: 'low', time: '2026-11-10T12:00:00Z', value: 0 };
-  const cycle = [{ type: 'low', time: '2026-11-10T06:00:00Z', value: -1 },
-    { type: 'high', time: '2026-11-10T12:00:00Z', value: 1 }];
+it.each([[-2, 2], [-4, -2]])('projects a tide from low %s to high %s around its measured midpoint', (low, high) => {
+  const reference = '2026-11-10T12:00:00Z';
+  const cycle = [
+    { type: 'low', time: '2026-11-10T06:00:00Z', value: low },
+    { type: 'high', time: reference, value: high },
+    { type: 'low', time: '2026-11-10T18:00:00Z', value: low },
+    { type: 'high', time: '2026-11-11T00:00:00Z', value: high },
+  ];
+  const projector = createTideProjector(cycle, 1.3, 1.2);
+  expect(projector(reference)).toBe(high);
+  expect(projector('2026-11-10T15:00:00Z')).toBeCloseTo((low + high) / 2);
+});
 
+it('uses a single zero extremum as the midpoint with the fallback amplitude', () => {
+  const time = '2026-11-10T12:00:00Z';
+  const low = { type: 'low', time, value: 0 };
+  expect(createTideProjector([low], .7, 0)(time)).toBe(0);
+  expect(createTideProjector([low], .7, 1.2)(time)).toBe(-1.2);
+});
+
+it('uses the latest observed level when there are no usable extrema', () => {
+  const time = '2026-11-10T12:00:00Z';
+  const invalid = [undefined, null, '', NaN, Infinity, -Infinity]
+    .map(value => ({ type: 'low', time, value }));
   expect(createTideProjector([], .7, 1.2)(time)).toBe(.7);
-  expect(createTideProjector([low], .7, 0)(time)).toBe(.7);
-  expect(createTideProjector([low], .7, 1.2)(time)).toBeCloseTo(-.3496907719, 9);
-  expect(createTideProjector(cycle, .7, 1.2)(time)).toBeCloseTo(1.5747423099, 9);
+  for (const point of invalid) {
+    expect(createTideProjector([point], .7, 1.2)(time)).toBe(.7);
+  }
+});
+
+it('projects from valid extrema when an invalid observation is also present', () => {
+  const time = '2026-11-10T12:00:00Z';
+  const extrema = [
+    { type: 'low', time: '2026-11-10T06:00:00Z', value: -2 },
+    { type: 'high', time, value: 2 },
+    { type: 'low', time: '2026-11-10T18:00:00Z', value: Infinity },
+  ];
+  expect(createTideProjector(extrema, 1.3, 1.2)(time)).toBe(2);
 });

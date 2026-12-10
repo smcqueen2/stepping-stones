@@ -94,20 +94,21 @@ export function semidiurnalIntervalHours(extrema) {
   return intervals.length ? median(intervals) : DEFAULT_SEMIDIURNAL_HOURS;
 }
 
-/** Prepare unchanged tidal parameters once for a batch of forecast hours. */
+/** Prepare tidal parameters once for a batch of forecast hours. */
 export function createTideProjector(extrema, fallbackMean, fallbackAmplitude) {
-  if (!extrema.length) {
+  const sortedExtrema = extrema.filter((point) => Number.isFinite(point?.value))
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  if (!sortedExtrema.length) {
     return () => fallbackMean;
   }
 
-  const sortedExtrema = [...extrema].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
   const reference = sortedExtrema[sortedExtrema.length - 1];
   const intervalHours = semidiurnalIntervalHours(sortedExtrema);
-
-  const mean = median(sortedExtrema.map((e) => e.value)) || fallbackMean;
   const extremaValues = sortedExtrema.map((e) => e.value);
+  const medianLevel = median(extremaValues);
+  const mean = Number.isFinite(medianLevel) ? medianLevel : fallbackMean;
   const ampFromExtrema = (Math.max(...extremaValues) - Math.min(...extremaValues)) / 2;
-  const amplitude = ampFromExtrema > 0 ? ampFromExtrema : fallbackAmplitude;
+  const amplitude = Number.isFinite(ampFromExtrema) && ampFromExtrema > 0 ? ampFromExtrema : fallbackAmplitude;
 
   const referenceTime = Date.parse(reference.time);
   return targetTimeIso => {
