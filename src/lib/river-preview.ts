@@ -67,17 +67,19 @@ function makeRiverMasks(image: HTMLImageElement) {
 function makeTextureLayers(context: CanvasRenderingContext2D, painting: HTMLImageElement) {
   const stripHeight = 128;
   const tileWidth = 720;
+  const scaleX = painting.naturalWidth / width;
+  const scaleY = painting.naturalHeight / height;
   // Water-only areas of the existing illustration. Mirror the ends of each
   // strip and feather the sides so layers can move without visible seams.
   const patterns = [112, 354, 83].map((x, index) => {
     const { canvas, context: tile } = buffer(tileWidth, stripHeight, true);
     const y = 645 + 8 * index;
     const cropWidth = 415 + 28 * index;
-    tile.drawImage(painting, x, y, cropWidth, 92, 0, 0, tileWidth / 2, stripHeight);
+    tile.drawImage(painting, x * scaleX, y * scaleY, cropWidth * scaleX, 92 * scaleY, 0, 0, tileWidth / 2, stripHeight);
     tile.save();
     tile.translate(tileWidth, 0);
     tile.scale(-1, 1);
-    tile.drawImage(painting, x, y, cropWidth, 92, 0, 0, tileWidth / 2, stripHeight);
+    tile.drawImage(painting, x * scaleX, y * scaleY, cropWidth * scaleX, 92 * scaleY, 0, 0, tileWidth / 2, stripHeight);
     tile.restore();
 
     // Keep the river's painted colours in place and carry its surface detail
@@ -147,7 +149,13 @@ export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTM
   mask.src = `${import.meta.env.BASE_URL}images/hero/river-mask.svg`;
   await Promise.all([painting.decode(), mask.decode()]);
   const selectMask = makeRiverMasks(mask);
-  const drawTexture = makeTextureLayers(context, painting);
+  let drawTexture = makeTextureLayers(context, painting);
+  let textureSource = painting.currentSrc;
+  function updateTexture(): void {
+    if (painting!.currentSrc === textureSource) return;
+    drawTexture = makeTextureLayers(context!, painting!);
+    textureSource = painting!.currentSrc;
+  }
   const modes = Array.from(controls?.querySelectorAll<HTMLButtonElement>('button[data-river-mode]') ?? []);
   const strengths = Array.from(controls?.querySelectorAll<HTMLButtonElement>('button[data-river-strength]') ?? []);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -251,6 +259,7 @@ export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTM
   document.addEventListener('visibilitychange', sync);
   [...modes, ...strengths].forEach(button => { button.disabled = false; });
   controls?.addEventListener('click', choose);
+  painting.addEventListener('load', updateTexture);
   resize();
   sync();
 
@@ -261,6 +270,7 @@ export async function mountRiverPreview(canvas: HTMLCanvasElement, controls: HTM
     motion.removeEventListener('change', sync);
     document.removeEventListener('visibilitychange', sync);
     controls?.removeEventListener('click', choose);
+    painting.removeEventListener('load', updateTexture);
     canvas.style.visibility = 'hidden';
   };
 }

@@ -26,7 +26,7 @@
         <div class="hero-art" role="img" aria-label="Painted-style scene of Ogmore Castle and stepping stones">
           <div class="hero-scene">
             <div class="hero-layer hero-sky" aria-hidden="true">
-              <img class="hero-layer" alt="" src="%BASE_URL%images/hero/01_sky.webp" />
+              <img class="hero-layer" alt="" decoding="async" fetchpriority="high" src="%BASE_URL%images/hero/01_sky.webp" />
               <div class="hero-clouds">
                 <div class="hero-cloud-track"></div>
                 <div class="hero-cloud-track hero-cloud-track-far"></div>
@@ -59,10 +59,14 @@
               <span class="hero-star" style="--star-x:76%;--star-y:86%;--star-size:.8;--star-time:11.4s;--star-delay:-10s"></span>
               <span class="hero-star" style="--star-x:91%;--star-y:82%;--star-size:.6;--star-time:8.9s;--star-delay:-4s"></span>
             </div>
-            <img class="hero-layer" alt="" aria-hidden="true" src="%BASE_URL%images/hero/02_landscape_background.webp" />
+            <img id="landscape-painting" class="hero-layer" alt="" aria-hidden="true" decoding="async" src="%BASE_URL%images/hero/02_landscape_background.webp"
+              srcset="%BASE_URL%images/hero/02_landscape_background-960.webp 960w, %BASE_URL%images/hero/02_landscape_background-1152.webp 1152w, %BASE_URL%images/hero/02_landscape_background.webp 1672w"
+              sizes="(max-width: 700px) 100vw, 1672px" />
             <img id="landscape-snow" class="hero-layer snow-art landscape-snow" alt="" aria-hidden="true" decoding="async" data-snow-art data-src="%BASE_URL%images/hero/02_landscape_snow.webp" />
-            <img class="hero-layer" alt="" aria-hidden="true" src="%BASE_URL%images/hero/03_castle.webp" />
-            <img id="river-painting" class="hero-layer" alt="" aria-hidden="true" src="%BASE_URL%images/hero/04_river_and_stepping_stones.webp" />
+            <img id="castle-painting" class="hero-layer" alt="" aria-hidden="true" decoding="async" src="%BASE_URL%images/hero/03_castle.webp" />
+            <img id="river-painting" class="hero-layer" alt="" aria-hidden="true" decoding="async" src="%BASE_URL%images/hero/04_river_and_stepping_stones.webp"
+              srcset="%BASE_URL%images/hero/04_river_and_stepping_stones-960.webp 960w, %BASE_URL%images/hero/04_river_and_stepping_stones-1152.webp 1152w, %BASE_URL%images/hero/04_river_and_stepping_stones.webp 1672w"
+              sizes="(max-width: 700px) 100vw, 1672px" />
             <img id="river-high" class="hero-layer high-water" alt="" aria-hidden="true" decoding="async" data-src="%BASE_URL%images/hero/04_river_high.webp" />
             <canvas id="river-preview" class="hero-layer river-preview" aria-hidden="true"></canvas>
             <canvas id="scene-motion" class="hero-layer scene-motion" width="1672" height="941" aria-hidden="true"></canvas>

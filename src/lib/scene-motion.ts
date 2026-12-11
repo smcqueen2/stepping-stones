@@ -91,11 +91,13 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
 
 /** One draw pass, capped at 30fps and 1080px wide; the painting is the fallback. */
 export async function mountSceneMotion(canvas: HTMLCanvasElement): Promise<() => void> {
-  const base = `${import.meta.env.BASE_URL}images/hero/`;
-  const images = await Promise.all([
-    loadImage(`${base}02_landscape_background.webp`),
-    loadImage(`${base}03_castle.webp`),
-    loadImage(`${base}tree-mask.svg`),
+  const landscapeImage = document.querySelector<HTMLImageElement>('#landscape-painting');
+  const castleImage = document.querySelector<HTMLImageElement>('#castle-painting');
+  if (!landscapeImage || !castleImage) throw new Error('Scene artwork is unavailable');
+  const [, , treeMask] = await Promise.all([
+    landscapeImage.decode(),
+    castleImage.decode(),
+    loadImage(`${import.meta.env.BASE_URL}images/hero/tree-mask.svg`),
   ]);
   const renderer = new Renderer({
     canvas, dpr: 1, alpha: true, depth: false, stencil: false,
@@ -104,11 +106,13 @@ export async function mountSceneMotion(canvas: HTMLCanvasElement): Promise<() =>
   const gl = renderer.gl;
   if (!gl) throw new Error('WebGL is unavailable');
   gl.clearColor(0, 0, 0, 0);
-  const textures = images.map(image => new Texture(gl, {
+  const textures = [landscapeImage, castleImage, treeMask].map(image => new Texture(gl, {
     image, generateMipmaps: false, minFilter: gl.LINEAR, magFilter: gl.LINEAR,
     wrapS: gl.CLAMP_TO_EDGE, wrapT: gl.CLAMP_TO_EDGE,
   }));
   const [landscape, castle, trees] = textures;
+  // Refresh the texture if the browser selects a different image after resizing.
+  const updateLandscape = () => { landscape.needsUpdate = true; };
   const treeWind = createTreeWind(gl);
   textures.push(treeWind.texture);
   const treeControls = import.meta.env.DEV ? installTreeWindControls(canvas) : undefined;
@@ -225,6 +229,7 @@ export async function mountSceneMotion(canvas: HTMLCanvasElement): Promise<() =>
   motion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   canvas.addEventListener('webglcontextlost', loseContext);
+  landscapeImage.addEventListener('load', updateLandscape);
   resize();
 
   return () => {
@@ -235,6 +240,7 @@ export async function mountSceneMotion(canvas: HTMLCanvasElement): Promise<() =>
     motion.removeEventListener('change', sync);
     document.removeEventListener('visibilitychange', sync);
     canvas.removeEventListener('webglcontextlost', loseContext);
+    landscapeImage.removeEventListener('load', updateLandscape);
     releaseGpu();
   };
 }
