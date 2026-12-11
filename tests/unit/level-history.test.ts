@@ -8,6 +8,9 @@ const hour = 3_600_000;
 const iso = (hours: number) => new Date(now + hours * hour).toISOString();
 const samples = (hours: number, data = [{ x: iso(-1), y: -.12 }, { x: iso(-.75), y: .61 }]) =>
   ({ from: iso(-hours), to: iso(0), data });
+const controlsMarkup = (gauge: string, id: string) => `
+  <div data-level-history="${gauge}" data-recent-graph="${id}-recent" data-historical-graph="${id}-history" hidden></div>
+  <div id="${id}-recent">Recent graph</div><div id="${id}-history" hidden></div>`;
 
 it('uses actual readings and leaves an outage open in the week view', () => {
   const data = samples(168, [
@@ -48,13 +51,7 @@ it.each([['1m', 720, 6], ['1y', 8760, 24]] as const)(
 it('keeps the snapshot chart as the default and discards late results after switching ranges', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
-  document.body.innerHTML = `
-    <div data-level-history="river" hidden>
-      <button data-range="12h" aria-pressed="true">12h</button>
-      <button data-range="1d" aria-pressed="false">1d</button>
-      <button data-range="1w" aria-pressed="false">1w</button>
-    </div>
-    <div id="river-level-graph">Recent graph</div><div id="river-historical-graph" hidden></div>`;
+  document.body.innerHTML = controlsMarkup('river', 'river');
   let finishWeek!: (response: Response) => void;
   const delayed = new Promise<Response>(resolve => { finishWeek = resolve; });
   const fetcher = vi.fn<typeof fetch>()
@@ -63,8 +60,8 @@ it('keeps the snapshot chart as the default and discards late results after swit
   const historyControls = installLevelHistory('/data/levels.json', fetcher);
   try {
     const click = (range: string) => document.querySelector<HTMLButtonElement>(`[data-range="${range}"]`)!.click();
-    const history = document.getElementById('river-historical-graph')!;
-    const recent = document.getElementById('river-level-graph')!;
+    const history = document.getElementById('river-history')!;
+    const recent = document.getElementById('river-recent')!;
     expect(fetcher).not.toHaveBeenCalled();
     click('1w');
     expect(history.textContent).toContain('Loading gauge history');
@@ -90,6 +87,77 @@ it('keeps the snapshot chart as the default and discards late results after swit
   }
 });
 
+it('gives every readings chart the same five options with independent selections', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now);
+  const charts = [
+    { id: 'ewenny', gauge: 'river', range: '1d', hours: 24, station: 'Keepers Lodge' },
+    { id: 'penybont', gauge: 'downstream', range: '1w', hours: 168, station: 'Penybont' },
+    { id: 'bridgend', gauge: 'bridgend', range: '1m', hours: 720, station: 'Bridgend' },
+    { id: 'tide', gauge: 'tide', range: '1y', hours: 8760, station: 'Newport' },
+  ];
+  document.body.innerHTML = controlsMarkup('river', 'home') + '<dialog open>'
+    + charts.map(({ gauge, id }) => controlsMarkup(gauge, id)).join('') + '</dialog>';
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async url => {
+    if (!(url instanceof URL)) throw new Error('Expected a history URL');
+    const choice = charts.find(({ gauge, range }) => url.searchParams.get('gauge') === gauge && url.searchParams.get('range') === range);
+    if (!choice) throw new Error('Unexpected history selection');
+    return Response.json(samples(choice.hours));
+  });
+  const controller = installLevelHistory('/data/levels.json', fetcher);
+  try {
+    const panel = document.querySelector('dialog')!;
+    for (const { gauge, range } of charts) {
+      const controls = panel.querySelector(`[data-level-history="${gauge}"]`)!;
+      const buttons = [...controls.querySelectorAll('button')];
+      expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(['12 hours', '1 day', '1 week', '1 month', '1 year']);
+      expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+      controls.querySelector<HTMLButtonElement>(`[data-range="${range}"]`)!.click();
+    }
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    await vi.waitFor(() => {
+      for (const { id, station } of charts) {
+        expect(document.querySelector(`#${id}-history svg`)?.getAttribute('aria-label')).toContain(station);
+      }
+    });
+    expect(document.getElementById('home-history')?.hidden).toBe(true);
+    expect(panel.querySelectorAll('.level-graph-reference')).toHaveLength(2);
+    panel.querySelector<HTMLButtonElement>('[data-level-history="bridgend"] [data-range="12h"]')!.click();
+    expect(document.getElementById('bridgend-recent')?.hidden).toBe(false);
+    expect(document.getElementById('tide-history')?.hidden).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  } finally {
+    controller.dispose();
+    document.body.innerHTML = '';
+    vi.useRealTimers();
+  }
+});
+
+it('reloads a selected tide range from the current fallback gauge', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(now);
+  document.body.innerHTML = controlsMarkup('tide', 'tide');
+  let resolveNewport!: (value: Response) => void;
+  const old = new Promise<Response>(resolve => { resolveNewport = resolve; });
+  const fetcher = vi.fn<typeof fetch>().mockReturnValueOnce(old).mockResolvedValueOnce(Response.json(samples(24)));
+  const controller = installLevelHistory('/data/levels.json', fetcher);
+  try {
+    document.querySelector<HTMLButtonElement>('[data-range="1d"]')!.click();
+    controller.setTideSource({
+      source: 'NRW', role: 'tide', stationId: 72639, parameterId: 10245, stationTitle: 'Avonmouth Portbury tide gauge',
+    });
+    expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(fetcher.mock.calls[1][0]).toEqual(new URL('/data/levels.json?gauge=avonmouth&range=1d', window.location.href));
+    resolveNewport(Response.json(samples(24)));
+    await vi.waitFor(() => expect(document.querySelector('#tide-history svg')?.getAttribute('aria-label')).toContain('Avonmouth Portbury'));
+    expect(document.querySelector('[data-range="1d"]')?.getAttribute('aria-pressed')).toBe('true');
+  } finally {
+    controller.dispose();
+    document.body.innerHTML = '';
+    vi.useRealTimers();
+  }
+});
+
 it('keeps a short flood warning visible on the yearly graph and identifies overlap at the bucket level', () => {
   const chart = historicalChart(samples(8760), '1y', 'river', now)!;
   const host = document.createElement('div');
@@ -101,6 +169,19 @@ it('keeps a short flood warning visible on the yearly graph and identifies overl
   expect(host.querySelector('.level-graph-warning-tick')).not.toBeNull();
   expect(host.querySelector('.level-graph-inspector')?.getAttribute('aria-valuetext')).toContain('Recorded during this interval. Flood Warning · Ewenny Village.');
   expect(host.querySelector('.level-graph-selected-warnings')?.textContent).toContain('During this interval');
+});
+
+it.each([
+  ['river', '64'], ['downstream', '112'], ['bridgend', '110'],
+  ['tide', '10254'], ['avonmouth', '10245'], ['ilfracombe', '10249'],
+])('streams the configured NRW parameter for %s', async (gauge, parameterId) => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json(samples(720)));
+  const result = await serveLevelHistory(
+    new Request(`https://test.workers.dev/data/levels.json?gauge=${gauge}&range=1m`), {}, { now, fetcher },
+  );
+  expect(result.status).toBe(200);
+  expect(fetcher.mock.calls[0][0].searchParams.get('parameterId')).toBe(parameterId);
+  expect(await result.json()).toEqual(samples(720));
 });
 
 it('streams only allowlisted gauge periods and surfaces upstream failures', async () => {

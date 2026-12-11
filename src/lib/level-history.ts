@@ -1,6 +1,7 @@
 import { levelLine, levelScale, renderLevelChart } from './level-graphs';
 import type { ChartWarningPeriod } from './level-warning-periods';
-import type { LevelPoint } from './types';
+import type { LevelPoint, SourceStation } from './types';
+import { levelHistoryStations, type HistoryStation } from '../../scripts/lib/level-history-stations.ts';
 import riverReference from '../data/river-reference.json';
 
 const hour = 3_600_000;
@@ -11,11 +12,19 @@ const ranges = {
   '1y': { hours: 8760, label: 'Past 365 days', bucketHours: 24 },
 };
 type Range = keyof typeof ranges;
-type Gauge = 'river' | 'tide';
-const stations = {
-  river: { title: 'Ewenny at Keepers Lodge', unit: 'm at gauge', url: 'https://rivers-and-seas.naturalresources.wales/Station/4099' },
-  tide: { title: 'Newport · regional tide gauge', unit: 'mAOD', url: 'https://rivers-and-seas.naturalresources.wales/Station/72839' },
-};
+type Selection = '12h' | Range;
+const rangeOptions = [
+  { range: '12h', text: '12h', label: '12 hours' },
+  { range: '1d', text: '1d', label: '1 day' },
+  { range: '1w', text: '1w', label: '1 week' },
+  { range: '1m', text: '1mo', label: '1 month' },
+  { range: '1y', text: '1y', label: '1 year' },
+] as const satisfies readonly { range: Selection; text: string; label: string }[];
+
+function isHistoryStation(value: string | undefined): value is HistoryStation {
+  return value !== undefined && Object.hasOwn(levelHistoryStations, value);
+}
+
 const london = { timeZone: 'Europe/London' } as const;
 const dayTime = new Intl.DateTimeFormat('en-GB', { ...london, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const date = new Intl.DateTimeFormat('en-GB', { ...london, day: 'numeric', month: 'short', year: 'numeric' });
@@ -37,7 +46,8 @@ function historyReadings(payload: HistoryPayload | null, from: number, to: numbe
   return [...readings.values()].sort((a, b) => a.at - b.at);
 }
 
-function levelRanges(readings: Reading[], from: number, to: number, bucketHours: number, gauge: Gauge) {
+function levelRanges(readings: Reading[], from: number, to: number, bucketHours: number, minimumRange: number,
+  reference: typeof riverReference | undefined) {
   const bucket = bucketHours * hour;
   const buckets = new Map<number, { low: number; high: number }>();
   let low = Infinity;
@@ -51,7 +61,7 @@ function levelRanges(readings: Reading[], from: number, to: number, bucketHours:
     high = Math.max(high, reading.value);
     buckets.set(index, range);
   }
-  const scale = levelScale(low, high, gauge === 'river' ? .1 : 2, gauge === 'river' ? riverReference : undefined);
+  const scale = levelScale(low, high, minimumRange, reference);
   // Bars show observed extrema in each bucket. Leave missing buckets empty.
   const points = [...buckets].map(([index, range]) => ({
     at: from + index * bucket,
@@ -67,7 +77,7 @@ function levelRanges(readings: Reading[], from: number, to: number, bucketHours:
   return { paths, points, low, high, reference: scale.reference };
 }
 
-export function historicalChart(payload: HistoryPayload | null, range: Range, gauge: Gauge, now = Date.now()) {
+export function historicalChart(payload: HistoryPayload | null, range: Range, stationKey: HistoryStation, now = Date.now()) {
   const { hours, label, bucketHours } = ranges[range];
   const from = Date.parse(payload?.from ?? '');
   const to = Date.parse(payload?.to ?? '');
@@ -75,24 +85,26 @@ export function historicalChart(payload: HistoryPayload | null, range: Range, ga
     || !Array.isArray(payload?.data) || payload.data.length > 50_000) return undefined;
   const readings = historyReadings(payload, from, to);
   if (readings.length < 2) return undefined;
+  const station = levelHistoryStations[stationKey];
+  const { gauge } = station;
+  const minimumRange = gauge === 'river' ? .1 : 2;
+  const reference = stationKey === 'river' ? riverReference : undefined;
   const chart = bucketHours
-    ? levelRanges(readings, from, to, bucketHours, gauge)
-    : levelLine(readings, from, to, gauge === 'river' ? .1 : 2, gauge === 'river' ? riverReference : undefined,
-      { maxPoints: 2_100, maxHours: hours });
+    ? levelRanges(readings, from, to, bucketHours, minimumRange, reference)
+    : levelLine(readings, from, to, minimumRange, reference, { maxPoints: 2_100, maxHours: hours });
   if (!chart) return undefined;
-  const station = stations[gauge];
   const format = (at: number) => (range === '1d' ? dayTime : date).format(at);
   const observations = bucketHours ? `${bucketHours}-hour highs and lows` : 'observed readings';
-  const extrema = `${chart.low.toFixed(2)} to ${chart.high.toFixed(2)} ${station.unit}`;
+  const extrema = `${chart.low.toFixed(2)} to ${chart.high.toFixed(2)} ${gauge === 'river' ? 'm at gauge' : 'mAOD'}`;
   const last = readings[readings.length - 1];
   const lastSeen = `${date.format(last.at)}, ${clock.format(last.at)}`;
   const gapDescription = bucketHours ? 'Empty intervals are left blank.' : 'Gaps over 45 minutes are left open.';
-  return { chart, from, to, format, gauge,
+  return { chart, from, to, format, gauge, inspectorLabel: `${station.title} reading time`,
     label: `${label} at ${station.title}. ${format(from)} to ${format(to)} UK time. ${observations}, ${extrema}. Last reading ${lastSeen}. ${gapDescription}`,
     caption: `${station.title} · ${observations} · ${extrema}. Last reading ${lastSeen}.` };
 }
 
-function message(host: HTMLElement, text: string, station?: Gauge) {
+function message(host: HTMLElement, text: string, station?: HistoryStation) {
   host.dataset.available = 'false';
   delete host.dataset.reference;
   const status = document.createElement('p');
@@ -103,7 +115,7 @@ function message(host: HTMLElement, text: string, station?: Gauge) {
   if (station) {
     const link = document.createElement('a');
     link.className = 'level-graph-source';
-    link.href = stations[station].url;
+    link.href = `https://rivers-and-seas.naturalresources.wales/Station/${levelHistoryStations[station].stationId}`;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = 'Open NRW gauge history';
@@ -113,29 +125,40 @@ function message(host: HTMLElement, text: string, station?: Gauge) {
 
 export function installLevelHistory(endpoint: string, fetcher = fetch) {
   let warningPeriods: ChartWarningPeriod[] | undefined;
-  let redrawRiver: (() => void) | undefined;
   const baseUrl = new URL(endpoint, window.location.href);
-  const disposers = (['river', 'tide'] as const).map(gauge => {
-    const controls = document.querySelector<HTMLElement>(`[data-level-history="${gauge}"]`);
-    const recent = document.getElementById(`${gauge}-level-graph`);
-    const history = document.getElementById(`${gauge}-historical-graph`);
-    if (!controls || !recent || !history) return;
-    const buttons = [...controls.querySelectorAll<HTMLButtonElement>('button[data-range]')];
+  const charts = [...document.querySelectorAll<HTMLElement>('[data-level-history]')].map(controls => {
+    const station = controls.dataset.levelHistory;
+    const recent = document.getElementById(controls.dataset.recentGraph ?? '');
+    const history = document.getElementById(controls.dataset.historicalGraph ?? '');
+    if (!isHistoryStation(station) || !recent || !history) return;
+    let activeStation = station;
+    let selectedRange: Selection = '12h';
     let pending: AbortController | undefined;
+    let redrawWarnings: (() => void) | undefined;
+    const buttons = rangeOptions.map(({ range, text, label }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.range = range;
+      button.textContent = text;
+      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-pressed', String(range === selectedRange));
+      button.setAttribute('aria-controls', `${recent.id} ${history.id}`);
+      return { range, button };
+    });
+    controls.replaceChildren(...buttons.map(({ button }) => button));
     controls.hidden = false;
 
-    const select = async (button: HTMLButtonElement) => {
-      const range = button.dataset.range ?? '';
-      if (range !== '12h' && !Object.hasOwn(ranges, range)) return;
-      if (pending && button.getAttribute('aria-pressed') === 'true') return;
+    const select = async (range: Selection) => {
       pending?.abort();
       pending = undefined;
-      if (gauge === 'river') redrawRiver = undefined;
-      buttons.forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
+      redrawWarnings = undefined;
+      selectedRange = range;
+      buttons.forEach(choice => choice.button.setAttribute('aria-pressed', String(choice.range === range)));
       recent.hidden = range !== '12h';
       history.hidden = range === '12h';
       if (range === '12h') return;
 
+      const gauge = activeStation;
       const controller = new AbortController();
       pending = controller;
       const timeout = window.setTimeout(() => controller.abort(), 18_000);
@@ -145,16 +168,17 @@ export function installLevelHistory(endpoint: string, fetcher = fetch) {
         url.search = new URLSearchParams({ gauge, range }).toString();
         const result = await fetcher(url, { credentials: 'omit', signal: controller.signal });
         if (!result.ok) throw new Error('History request failed');
-        const chart = historicalChart(await result.json(), range as Range, gauge);
+        const payload = await result.json();
         if (pending !== controller) return;
         if (controller.signal.aborted) throw new Error('History request timed out');
+        const chart = historicalChart(payload, range, gauge);
         if (!chart) {
           message(history, 'No usable readings for this period.', gauge);
           return;
         }
-        const draw = () => renderLevelChart(history, chart.chart, { ...chart, warningPeriods });
+        const draw = () => renderLevelChart(history, chart.chart, { ...chart, warningPeriods: gauge === 'river' ? warningPeriods : undefined });
         draw();
-        if (gauge === 'river') redrawRiver = draw;
+        if (gauge === 'river') redrawWarnings = draw;
       } catch {
         if (pending === controller) message(history, 'Couldn’t load this period. Select it again to retry.', gauge);
       } finally {
@@ -164,23 +188,38 @@ export function installLevelHistory(endpoint: string, fetcher = fetch) {
     };
 
     function click(event: MouseEvent) {
-      if (event.target instanceof HTMLButtonElement && buttons.includes(event.target)) void select(event.target);
+      const choice = buttons.find(({ button }) => event.target === button);
+      if (choice && (!pending || choice.range !== selectedRange)) void select(choice.range);
     }
     controls.addEventListener('click', click);
-    return () => {
-      controls.removeEventListener('click', click);
-      pending?.abort();
-      pending = undefined;
+    return {
+      setTideSource(next: HistoryStation) {
+        if (station !== 'tide' || next === activeStation) return;
+        activeStation = next;
+        if (selectedRange !== '12h') void select(selectedRange);
+      },
+      redrawWarnings() { redrawWarnings?.(); },
+      dispose() {
+        controls.removeEventListener('click', click);
+        pending?.abort();
+        pending = undefined;
+        redrawWarnings = undefined;
+      },
     };
   });
   return {
+    setTideSource(source: SourceStation | undefined) {
+      const tide = (['tide', 'avonmouth', 'ilfracombe'] as const).find(key => {
+        const station = levelHistoryStations[key];
+        return source?.source === 'NRW' && source.role === 'tide'
+          && source.stationId === station.stationId && source.parameterId === station.parameterId;
+      }) ?? 'tide';
+      charts.forEach(chart => chart?.setTideSource(tide));
+    },
     setWarningPeriods(periods: ChartWarningPeriod[]) {
       warningPeriods = periods;
-      redrawRiver?.();
+      charts.forEach(chart => chart?.redrawWarnings());
     },
-    dispose() {
-      disposers.forEach(dispose => dispose?.());
-      redrawRiver = undefined;
-    },
+    dispose() { charts.forEach(chart => chart?.dispose()); },
   };
 }

@@ -1,6 +1,6 @@
 import type { RequestInitCfProperties } from '@cloudflare/workers-types';
 
-const stations = { river: 64, tide: 10254 };
+import { levelHistoryStations } from '../../../scripts/lib/level-history-stations.ts';
 const daysByRange = { '1d': 1, '1w': 7, '1m': 30, '1y': 365 };
 const day = 86_400_000;
 const quarterHour = 900_000;
@@ -20,7 +20,7 @@ export async function serveLevelHistory(
   const params = new URL(request.url).searchParams;
   const role = params.get('gauge');
   const range = params.get('range');
-  if (params.size !== 2 || !isKey(stations, role) || !isKey(daysByRange, range)) {
+  if (params.size !== 2 || !isKey(levelHistoryStations, role) || !isKey(daysByRange, range)) {
     return reply('Unknown gauge or range', 400);
   }
 
@@ -28,7 +28,7 @@ export async function serveLevelHistory(
   const to = Math.floor(now / quarterHour) * quarterHour;
   const upstream = new URL('https://rivers-and-seas.naturalresources.wales/graph/getdata');
   upstream.search = new URLSearchParams({
-    parameterId: String(stations[role]),
+    parameterId: String(levelHistoryStations[role].parameterId),
     from: new Date(to - daysByRange[range] * day).toISOString(),
     to: new Date(to).toISOString(),
   }).toString();

@@ -218,13 +218,7 @@
               <div id="river-details" class="tile-content" hidden>
                 <p id="river-glance-source" class="water-level-source">Keepers Lodge · River Ewenny</p>
                 <p id="water-level-age" class="water-level-source">Checking…</p>
-                <div class="level-graph-ranges" data-level-history="river" role="group" aria-label="River history range" hidden>
-                  <button type="button" data-range="12h" aria-label="12 hours" aria-pressed="true">12h</button>
-                  <button type="button" data-range="1d" aria-label="1 day" aria-pressed="false">1d</button>
-                  <button type="button" data-range="1w" aria-label="1 week" aria-pressed="false">1w</button>
-                  <button type="button" data-range="1m" aria-label="1 month" aria-pressed="false">1mo</button>
-                  <button type="button" data-range="1y" aria-label="1 year" aria-pressed="false">1y</button>
-                </div>
+                <div class="level-graph-ranges" data-level-history="river" data-recent-graph="river-level-graph" data-historical-graph="river-historical-graph" role="group" aria-label="River history range" hidden></div>
                 <div id="river-level-graph" class="level-graph" data-available="false"><p class="level-graph-empty">Loading recent levels…</p></div>
                 <div id="river-historical-graph" class="level-graph" hidden></div>
                 <p id="water-level-note" class="water-level-note"><a href="https://rivers-and-seas.naturalresources.wales/Station/4099" target="_blank" rel="noopener noreferrer">NRW gauge history</a> · Levels are measured at the gauge, not over the stones.</p>
@@ -243,13 +237,7 @@
                 </button>
               </div>
               <div id="tide-details" class="tile-content" hidden>
-                <div class="level-graph-ranges" data-level-history="tide" role="group" aria-label="Tide history range" hidden>
-                  <button type="button" data-range="12h" aria-label="12 hours" aria-pressed="true">12h</button>
-                  <button type="button" data-range="1d" aria-label="1 day" aria-pressed="false">1d</button>
-                  <button type="button" data-range="1w" aria-label="1 week" aria-pressed="false">1w</button>
-                  <button type="button" data-range="1m" aria-label="1 month" aria-pressed="false">1mo</button>
-                  <button type="button" data-range="1y" aria-label="1 year" aria-pressed="false">1y</button>
-                </div>
+                <div class="level-graph-ranges" data-level-history="tide" data-recent-graph="tide-level-graph" data-historical-graph="tide-historical-graph" role="group" aria-label="Tide history range" hidden></div>
                 <div id="tide-level-graph" class="level-graph" data-available="false"><p class="level-graph-empty">Loading recent levels…</p></div>
                 <div id="tide-historical-graph" class="level-graph" hidden></div>
                 <p class="water-level-note">Tide times are coastal estimates. River flow also affects the crossing.<br><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> / <a href="https://doi.org/10.48670/moi-00016" target="_blank" rel="noopener noreferrer">Copernicus Marine</a></p>
@@ -339,7 +327,9 @@
               <p id="ewenny-observed">Reading unavailable</p>
               <a href="https://rivers-and-seas.naturalresources.wales/Station/4099" target="_blank" rel="noopener noreferrer">NRW station 4099 ↗</a>
             </div>
+            <div class="level-graph-ranges" data-level-history="river" data-recent-graph="readings-ewenny-graph" data-historical-graph="readings-ewenny-history" role="group" aria-label="Ewenny history range" hidden></div>
             <div id="readings-ewenny-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
+            <div id="readings-ewenny-history" class="level-graph" hidden></div>
           </article>
           <article class="card reading-chart" aria-labelledby="readings-downstream-title">
             <header class="reading-chart-heading">
@@ -351,7 +341,9 @@
               <p id="downstream-observed">Reading unavailable</p>
               <a href="https://rivers-and-seas.naturalresources.wales/Station/4115" target="_blank" rel="noopener noreferrer">NRW station 4115 ↗</a>
             </div>
+            <div class="level-graph-ranges" data-level-history="downstream" data-recent-graph="readings-downstream-graph" data-historical-graph="readings-downstream-history" role="group" aria-label="Penybont history range" hidden></div>
             <div id="readings-downstream-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
+            <div id="readings-downstream-history" class="level-graph" hidden></div>
           </article>
           <article class="card reading-chart" aria-labelledby="readings-river-title">
             <header class="reading-chart-heading">
@@ -361,7 +353,9 @@
             <div class="reading-chart-meta">
               <p id="river-trend">Trend unavailable</p>
             </div>
+            <div class="level-graph-ranges" data-level-history="bridgend" data-recent-graph="readings-river-graph" data-historical-graph="readings-river-history" role="group" aria-label="Bridgend history range" hidden></div>
             <div id="readings-river-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
+            <div id="readings-river-history" class="level-graph" hidden></div>
           </article>
           <article class="card reading-chart tide-timing" aria-labelledby="readings-tide-title">
             <header class="reading-chart-heading">
@@ -371,7 +365,9 @@
             <div class="reading-chart-meta">
               <p id="tide-trend">Trend unavailable</p>
             </div>
+            <div class="level-graph-ranges" data-level-history="tide" data-recent-graph="readings-tide-graph" data-historical-graph="readings-tide-history" role="group" aria-label="Regional tide history range" hidden></div>
             <div id="readings-tide-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
+            <div id="readings-tide-history" class="level-graph" hidden></div>
           </article>
         </div>
         <p class="muted small">Local readings are metres at each station, with no datum supplied by this feed. They are separate measurements, not depth over the stones. Penybont measures a tidal river, not coastal sea level. The crossing model still uses Bridgend and the regional coastal gauge; its calibration has not been transferred to the new stations.</p>

@@ -45,7 +45,10 @@ async function refreshData(): Promise<void> {
     const results = await loadData({ endpoint: snapshotEndpoint, signal: dataRequest.signal });
     if (disposed) return;
     const { live, forecast, config, monitoring } = results;
-    if (live.status === 'fulfilled' && live.value?.freshness && live.value?.current && Array.isArray(live.value?.sourceStations)) data.live = live.value;
+    if (live.status === 'fulfilled' && live.value?.freshness && live.value?.current && Array.isArray(live.value?.sourceStations)) {
+      data.live = live.value;
+      levelHistory.setTideSource(live.value.sourceStations.find(station => station?.role === 'tide'));
+    }
     if (forecast.status === 'fulfilled' && Array.isArray(forecast.value?.hours)) data.forecast = forecast.value;
     if (config.status === 'fulfilled' && typeof config.value?.freshness?.staleAfterMinutes === 'number') data.config = config.value;
     const monitoringValid = monitoring.status === 'fulfilled' && monitoring.value?.schemaVersion === 1

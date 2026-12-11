@@ -134,7 +134,7 @@ For a data Worker rollback, use a release that supports both KV records, such as
 
 ### Expanded tile history
 
-`GET /data/levels.json?gauge=river&range=1w` uses the same public origin allow-list as the snapshot. The two allowed sources are NRW Keepers Lodge (parameter 64, metres on the gauge scale) and Newport (parameter 10254, metres above Ordnance Datum). The 12-hour chart comes from the snapshot. The wider ranges cover 24 hours, 7 days, 30 days and 365 days. Both NRW graph feeds returned readings across all four intervals when tested on 22 November 2026. Actual coverage depends on gauge availability.
+The homepage tiles and Live readings charts use the snapshot for the default 12-hour view. The wider options request 24 hours, 7 days, 30 days or 365 days from `/data/levels.json`, using the same public origin allow-list as the snapshot. The [station mapping](../scripts/lib/level-history-stations.ts) preserves `gauge=river` for Keepers Lodge and `gauge=tide` for Newport. Penybont and Bridgend have their own keys. The regional tide chart follows the snapshot’s choice of Newport, Avonmouth Portbury or Ilfracombe. River gauges use metres on their own scales. Coastal gauges use metres above Ordnance Datum. Coverage depends on the station’s observations.
 
 The Worker streams JSON from a fixed NRW endpoint with a 15-second timeout. Windows end on the previous quarter-hour boundary so repeated requests can share the same upstream cache URL. The browser caches successful requests for up to five minutes. The browser plots observations for the day and week views, then uses six-hour and 24-hour extrema for the month and year. Empty periods remain gaps. This route uses no warning credentials, storage writes or scheduled refresh jobs.
 
