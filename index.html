@@ -320,41 +320,60 @@
       </section>
     </main>
 
-      <dialog id="live" class="app-dialog" aria-labelledby="live-title">
+      <dialog id="live" class="app-dialog live-readings-dialog" aria-labelledby="live-title">
         <div class="dialog-heading"><h2 id="live-title">Live readings</h2><button type="button" data-close-dialog aria-label="Close live readings">Close</button></div>
-        <div class="cards three-up">
-          <article class="card">
-            <h3>Current assessment</h3>
-            <p id="live-state" class="state state-pending">Loading…</p>
-            <p id="live-reason" class="muted"></p>
-            <p id="live-model-result" class="muted small"></p>
+        <div class="reading-assessment">
+          <p id="live-state" class="state state-pending">Loading…</p>
+          <p id="live-reason" class="muted"></p>
+          <p id="live-model-result" class="muted small"></p>
+          <p id="data-freshness" class="muted small"></p>
+        </div>
+        <div class="cards">
+          <article class="card reading-chart" aria-labelledby="readings-ewenny-title">
+            <header class="reading-chart-heading">
+              <h3 id="readings-ewenny-title">River Ewenny · Keepers Lodge</h3>
+              <p id="ewenny-value" class="metric">—</p>
+            </header>
+            <div class="reading-chart-meta">
+              <p id="ewenny-trend"></p>
+              <p id="ewenny-observed">Reading unavailable</p>
+              <a href="https://rivers-and-seas.naturalresources.wales/Station/4099" target="_blank" rel="noopener noreferrer">NRW station 4099 ↗</a>
+            </div>
+            <div id="readings-ewenny-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
           </article>
-          <article class="card">
-            <h3>River Ewenny · Keepers Lodge</h3>
-            <p id="ewenny-value" class="metric">—</p>
-            <p id="ewenny-trend" class="muted"></p>
-            <p id="ewenny-observed" class="muted small">Reading unavailable</p>
-            <a href="https://rivers-and-seas.naturalresources.wales/Station/4099" target="_blank" rel="noopener noreferrer">NRW station 4099 ↗</a>
+          <article class="card reading-chart" aria-labelledby="readings-downstream-title">
+            <header class="reading-chart-heading">
+              <h3 id="readings-downstream-title">Tidal river · Penybont</h3>
+              <p id="downstream-value" class="metric">—</p>
+            </header>
+            <div class="reading-chart-meta">
+              <p id="downstream-trend"></p>
+              <p id="downstream-observed">Reading unavailable</p>
+              <a href="https://rivers-and-seas.naturalresources.wales/Station/4115" target="_blank" rel="noopener noreferrer">NRW station 4115 ↗</a>
+            </div>
+            <div id="readings-downstream-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
           </article>
-          <article class="card">
-            <h3>Tidal river · Penybont</h3>
-            <p id="downstream-value" class="metric">—</p>
-            <p id="downstream-trend" class="muted"></p>
-            <p id="downstream-observed" class="muted small">Reading unavailable</p>
-            <a href="https://rivers-and-seas.naturalresources.wales/Station/4115" target="_blank" rel="noopener noreferrer">NRW station 4115 ↗</a>
+          <article class="card reading-chart" aria-labelledby="readings-river-title">
+            <header class="reading-chart-heading">
+              <h3 id="readings-river-title">Model river · Bridgend</h3>
+              <p id="river-value" class="metric">—</p>
+            </header>
+            <div class="reading-chart-meta">
+              <p id="river-trend">Trend unavailable</p>
+            </div>
+            <div id="readings-river-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
           </article>
-          <article class="card">
-            <h3>Model river · Bridgend</h3>
-            <p id="river-value" class="metric">--</p>
-            <p id="river-trend" class="muted">Trend: --</p>
-          </article>
-          <article class="card">
-            <h3>Tide level (regional)</h3>
-            <p id="tide-value" class="metric">--</p>
-            <p id="tide-trend" class="muted">Trend: --</p>
+          <article class="card reading-chart tide-timing" aria-labelledby="readings-tide-title">
+            <header class="reading-chart-heading">
+              <h3 id="readings-tide-title">Regional tide level</h3>
+              <p id="tide-value" class="metric">—</p>
+            </header>
+            <div class="reading-chart-meta">
+              <p id="tide-trend">Trend unavailable</p>
+            </div>
+            <div id="readings-tide-graph" class="level-graph"><p class="level-graph-empty">Loading recent levels…</p></div>
           </article>
         </div>
-        <p id="data-freshness" class="muted"></p>
         <p class="muted small">Local readings are metres at each station, with no datum supplied by this feed. They are separate measurements, not depth over the stones. Penybont measures a tidal river, not coastal sea level. The crossing model still uses Bridgend and the regional coastal gauge; its calibration has not been transferred to the new stations.</p>
         <details class="nrw-warning-sources">
           <summary>Official NRW warnings &amp; monitored areas</summary>

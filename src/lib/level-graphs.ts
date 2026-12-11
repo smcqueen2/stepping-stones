@@ -1,4 +1,4 @@
-import type { LivePayload, LocalGauge } from './types';
+import type { LevelPoint, LivePayload, LocalGauge, MonitoringPayload } from './types';
 import { localGaugeStatus } from './local-monitoring';
 import { bindChartInspector } from './chart-inspector';
 import { warningPeriodLabels, type ChartWarningPeriod } from './level-warning-periods';
@@ -66,39 +66,85 @@ export function levelLine(points: unknown, from: number, to: number, minimumRang
     reference: scale.reference };
 }
 
+type RecentChartSource = {
+  gauge: Gauge;
+  name: string;
+  history?: { from: string; to: string; points: LevelPoint[] };
+  status?: { available: boolean; stale: boolean };
+  reference?: ReferenceLevels;
+  warningPeriods?: ChartWarningPeriod[];
+};
+
+type RecentChartView = { now: number; staleAfter: number; loading: boolean };
+
+function modelChartSource(live: LivePayload | undefined, gauge: Gauge): RecentChartSource {
+  const source = live?.sourceStations.find(station => station?.role === gauge);
+  const name = typeof source?.stationTitle === 'string' ? source.stationTitle.trim() : '';
+  const levels = live?.recentLevels;
+  return {
+    gauge, name: name || (gauge === 'river' ? 'River gauge' : 'Regional tide gauge'),
+    history: levels && { from: levels.from, to: levels.to, points: levels[gauge] },
+  };
+}
+
+function localChartSource(gauge: LocalGauge | undefined, role: 'ewenny' | 'downstream', view: RecentChartView,
+  warningPeriods?: ChartWarningPeriod[]): RecentChartSource {
+  // These NRW reference levels belong solely to the matching gauge and measurement.
+  const reference = gauge?.stationId === riverReference.stationId && gauge.parameterId === riverReference.parameterId
+    && gauge.unit === riverReference.unit && gauge.datum === riverReference.datum && gauge.source === riverReference.source
+    ? riverReference : undefined;
+  return {
+    gauge: 'river', name: gauge?.name || 'River gauge', history: gauge?.history,
+    status: localGaugeStatus(gauge, role, view.now, view.staleAfter), reference, warningPeriods,
+  };
+}
+
+function renderRecentLevel(host: HTMLElement | null, { gauge, name, history, status, reference, warningPeriods }: RecentChartSource,
+  { now, staleAfter, loading }: RecentChartView) {
+  if (!host) return;
+  const from = Date.parse(history?.from ?? '');
+  const to = Date.parse(history?.to ?? '');
+  const validWindow = to - from === 12 * 60 * minute && to <= now + 10 * minute;
+  const limit = staleAfter * minute;
+  const chart = status?.available !== false && validWindow && now - to <= limit
+    ? levelLine(history?.points, from, to, gauge === 'river' ? .1 : 2, reference) : undefined;
+  const stale = status?.stale || (validWindow && now - to > limit) || (chart && now - chart.latest.at > limit);
+  if (!chart || stale || chart.latest.at > now + 10 * minute) {
+    host.dataset.available = 'false';
+    delete host.dataset.reference;
+    const message = document.createElement('p');
+    message.className = 'level-graph-empty';
+    message.textContent = stale ? 'History out of date' : loading ? 'Loading recent levels…' : 'History unavailable';
+    host.replaceChildren(message);
+    return;
+  }
+  const unit = gauge === 'river' ? 'metres at the gauge' : 'metres above Ordnance Datum';
+  const label = `${gauge === 'river' ? 'River' : 'Regional tide'} level at ${name}, ${clock.format(from)} to ${clock.format(to)} local time. Observed range ${chart.low.toFixed(3)} to ${chart.high.toFixed(3)} ${unit}. Last reading ${clock.format(chart.latest.at)}. Gaps over 45 minutes are left open. Each graph has its own scale.`;
+  const caption = gauge === 'river' ? 'Past 12h · observed' : `${name.replace(/\s+tide gauge$/i, '')} · regional`;
+  renderLevelChart(host, chart, {
+    from, to, label, caption, format: at => clock.format(at), gauge, warningPeriods, inspectorLabel: `${name} reading time`,
+  });
+}
+
 export function renderLevelGraphs(live: LivePayload | undefined, fresh: boolean, stale: boolean, now: number, staleAfter = 120, loading = !live,
   localRiver?: LocalGauge | null, warningPeriods?: ChartWarningPeriod[]) {
-  for (const role of ['river', 'tide'] as const) {
-    const host = document.getElementById(`${role}-level-graph`);
-    if (!host) continue;
-    const local = role === 'river' && localRiver !== undefined;
-    const status = local ? localGaugeStatus(localRiver ?? undefined, 'ewenny', now, staleAfter) : { available: fresh, stale };
-    const history = local ? localRiver?.history : live?.recentLevels;
-    // These reviewed NRW values belong to this gauge/parameter only, on its own metre scale.
-    const reference = local && localRiver?.stationId === riverReference.stationId
-      && localRiver.parameterId === riverReference.parameterId && localRiver.unit === riverReference.unit
-      && localRiver.datum === riverReference.datum && localRiver.source === riverReference.source ? riverReference : undefined;
-    const from = Date.parse(history?.from ?? '');
-    const to = Date.parse(history?.to ?? '');
-    const points = local ? localRiver?.history?.points : live?.recentLevels?.[role];
-    const chart = status.available && to - from === 12 * 60 * minute && to <= now + 10 * minute && now - to <= staleAfter * minute
-      ? levelLine(points, from, to, role === 'river' ? .1 : 2, reference) : undefined;
-    if (!chart || now - chart.latest.at > staleAfter * minute || chart.latest.at > now + 10 * minute) {
-      host.dataset.available = 'false';
-      delete host.dataset.reference;
-      const message = document.createElement('p');
-      message.className = 'level-graph-empty';
-      message.textContent = status.stale ? 'History out of date' : loading ? 'Loading recent levels…' : 'History unavailable';
-      host.replaceChildren(message);
-      continue;
-    }
-    const source = live?.sourceStations.find(station => station?.role === role);
-    const name = (local ? localRiver?.name : typeof source?.stationTitle === 'string' ? source.stationTitle.trim() : '') || (role === 'river' ? 'River gauge' : 'Regional tide gauge');
-    const unit = role === 'river' ? 'metres at the gauge' : 'metres above Ordnance Datum';
-    const label = `${role === 'river' ? 'River' : 'Regional tide'} level at ${name}, ${clock.format(from)} to ${clock.format(to)} local time. Observed range ${chart.low.toFixed(3)} to ${chart.high.toFixed(3)} ${unit}. Last reading ${clock.format(chart.latest.at)}. Gaps over 45 minutes are left open. Each graph has its own scale.`;
-    const caption = role === 'river' ? 'Past 12h · observed' : `${name.replace(/\s+tide gauge$/i, '')} · regional`;
-    renderLevelChart(host, chart, { from, to, label, caption, format: at => clock.format(at), gauge: role, warningPeriods });
-  }
+  const view = { now, staleAfter, loading };
+  const status = { available: fresh, stale };
+  const river = localRiver === undefined
+    ? { ...modelChartSource(live, 'river'), status, warningPeriods }
+    : localChartSource(localRiver ?? undefined, 'ewenny', view, warningPeriods);
+  renderRecentLevel(document.getElementById('river-level-graph'), river, view);
+  renderRecentLevel(document.getElementById('tide-level-graph'), { ...modelChartSource(live, 'tide'), status }, view);
+}
+
+export function renderLiveReadingGraphs(dialog: HTMLDialogElement, live: LivePayload | undefined, monitoring: MonitoringPayload | undefined,
+  view: RecentChartView, warningPeriods?: ChartWarningPeriod[]) {
+  const { ewenny, downstream } = monitoring?.gauges ?? {};
+  renderRecentLevel(dialog.querySelector('#readings-ewenny-graph'), localChartSource(ewenny, 'ewenny', view, warningPeriods), view);
+  renderRecentLevel(dialog.querySelector('#readings-downstream-graph'), localChartSource(downstream, 'downstream', view), view);
+  // Model source observations can still be viewed independently when another input is unavailable.
+  renderRecentLevel(dialog.querySelector('#readings-river-graph'), modelChartSource(live, 'river'), view);
+  renderRecentLevel(dialog.querySelector('#readings-tide-graph'), modelChartSource(live, 'tide'), view);
 }
 
 function readingLine(svg: SVGSVGElement, className: string) {
@@ -171,9 +217,10 @@ function levelReadings(inspector: HTMLElement, svg: SVGSVGElement, points: PlotR
 }
 
 export function renderLevelChart(host: HTMLElement, chart: LevelChart,
-  { from, to, label, caption, format, gauge, warningPeriods }: {
+  { from, to, label, caption, format, gauge, warningPeriods, inspectorLabel }: {
     from: number; to: number; label: string; caption: string; format: (at: number) => string; gauge: Gauge;
     warningPeriods?: ChartWarningPeriod[];
+    inspectorLabel?: string;
   }) {
   host.dataset.available = 'true';
   host.dataset.reference = chart.reference ? 'all-year' : 'none';
@@ -229,7 +276,7 @@ export function renderLevelChart(host: HTMLElement, chart: LevelChart,
   plot.className = 'level-graph-plot';
   const inspector = document.createElement('div');
   inspector.className = 'level-graph-inspector';
-  inspector.setAttribute('aria-label', gauge === 'river' ? 'River reading time' : 'Regional tide reading time');
+  inspector.setAttribute('aria-label', inspectorLabel ?? (gauge === 'river' ? 'River reading time' : 'Regional tide reading time'));
   plot.append(svg, inspector);
   if (chart.reference) {
     // Keep labels aligned with the SVG when the expanded tile increases plot height.

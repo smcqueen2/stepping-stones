@@ -134,6 +134,8 @@ describe('forecast overlay controls', () => {
         <div id="water-level-tide"><span id="tide-glance-status"></span><span id="tide-glance-high"></span><span id="tide-glance-countdown"></span><span id="tide-glance-low"></span></div></section>
       <span id="tide-value"></span><span id="river-value"></span><span id="outlook-freshness"></span><span id="data-freshness"></span><span id="footer-updated"></span>
       <button data-outlook-minutes="0"></button><button data-outlook-minutes="60"></button><button data-outlook-minutes="180"></button>
+      <dialog id="live"><div id="readings-ewenny-graph"></div><div id="readings-downstream-graph"></div>
+        <div id="readings-river-graph"></div><div id="readings-tide-graph"></div></dialog>
       <dialog><div id="forecast-warning"><strong id="forecast-warning-title"></strong><p id="forecast-warning-detail"></p>
         <span id="forecast-warning-checked"></span><a id="forecast-warning-link"></a></div><div id="forecast-chart"></div></dialog>`;
     document.querySelector<HTMLImageElement>('img')!.decode = vi.fn().mockResolvedValue(undefined);
@@ -143,6 +145,37 @@ describe('forecast overlay controls', () => {
   afterEach(() => { controller.dispose(); vi.restoreAllMocks(); vi.useRealTimers(); document.body.innerHTML = ''; });
   const click = (n: number) => document.querySelector<HTMLButtonElement>(`[data-outlook-minutes="${n}"]`)!.click();
   const state = () => document.getElementById('outlook-state')!;
+  it('shows four gauge charts when Live readings opens and handles a stale tide series independently', async () => {
+    const data = fixture();
+    const live = data.live!;
+    live.sourceStations = [
+      { role: 'river', source: 'NRW', stationId: 4083, stationTitle: 'Ogmore at Bridgend', parameterId: 110 },
+      { role: 'tide', source: 'NRW', stationId: 72839, stationTitle: 'Newport tide gauge', parameterId: 10254 },
+    ];
+    live.recentLevels = {
+      from: iso(-720), to: iso(0),
+      river: [{ time: iso(-30), value: .4 }, { time: iso(-15), value: .42 }],
+      tide: [{ time: iso(-30), value: -2 }, { time: iso(-15), value: -1 }],
+    };
+    controller.setData(data);
+    const readings = document.querySelector<HTMLDialogElement>('#live')!;
+    expect(readings.querySelectorAll('svg')).toHaveLength(0);
+    readings.open = true;
+    await Promise.resolve();
+    expect([...readings.querySelectorAll('[role="slider"]')].map(chart => chart.getAttribute('aria-label'))).toEqual([
+      'Ewenny at Keepers Lodge reading time', 'Ogmore at Penybont reading time',
+      'Ogmore at Bridgend reading time', 'Newport tide gauge reading time',
+    ]);
+    expect(readings.querySelector('#readings-tide-graph .level-graph-readings strong')!.textContent).toBe('-1.000 mAOD');
+    expect(readings.querySelectorAll('.level-graph-reference')).toHaveLength(2);
+
+    live.freshness.stale = true;
+    live.recentLevels.tide = [{ time: iso(-165), value: -2 }, { time: iso(-150), value: -1 }];
+    controller.setData(data);
+    expect(readings.querySelectorAll('svg')).toHaveLength(3);
+    expect(readings.querySelector('#readings-tide-graph')!.textContent).toBe('History out of date');
+    expect(readings.querySelector('#readings-river-graph svg')).not.toBeNull();
+  });
   it.each([
     ['rainfall', 'Rainfall data is unavailable.'],
     ['gauges', 'River or tide gauge data is unavailable.'],

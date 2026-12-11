@@ -1,6 +1,6 @@
 import type { ConfigPayload, ForecastPayload, LivePayload, MonitoringPayload, RiskComponents, StateLabel } from './types';
 import { tideSummary } from './tide-timing';
-import { renderLevelGraphs } from './level-graphs';
+import { renderLevelGraphs, renderLiveReadingGraphs } from './level-graphs';
 import type { ChartWarningPeriod } from './level-warning-periods';
 import { localGaugeStatus } from './local-monitoring';
 import { applyWarningAdvice, floodWarningSummary, renderFloodWarnings, retainWarningState } from './flood-warnings';
@@ -123,6 +123,7 @@ export function installCrossingOutlook() {
   const river = document.querySelector<HTMLImageElement>('#river-high');
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-outlook-minutes]'));
   const chart = document.getElementById('forecast-chart');
+  const readings = document.querySelector<HTMLDialogElement>('dialog#live');
   const text = (id: string, value: string) => { const node = document.getElementById(id); if (node) node.textContent = value; };
   function label(id: string, value: string, state?: StateLabel): void {
     const node = document.getElementById(id);
@@ -171,9 +172,16 @@ export function installCrossingOutlook() {
       text(`${role}-trend`, !status.available || !finite(trend) ? 'Trend unavailable' : Math.abs(trend) < .005 ? 'Little change' : `Recent ${trend > 0 ? 'rise' : 'fall'} (${trend >= 0 ? '+' : ''}${trend.toFixed(3)} m/h)`);
     }
   }
+  function renderReadings(now: number): void {
+    if (disposed || !readings?.open) return;
+    renderLiveReadingGraphs(readings, data.live, data.monitoring, {
+      now, staleAfter: data.config?.freshness.staleAfterMinutes ?? 120, loading: !data.loaded,
+    }, data.warningPeriods);
+  }
   function render(): void {
     const now = Date.now();
     renderWaterLevels(now);
+    renderReadings(now);
     const outlook = selectOutlook(data, selection, now);
     const current = selectOutlook(data, 0, now);
     const unavailableDetail = data.live?.current.unavailableReason && !current.available ? current.detail : '';
@@ -259,6 +267,8 @@ export function installCrossingOutlook() {
     selection = Number(button.dataset.outlookMinutes);
     render();
   }
+  const readingsObserver = readings && new MutationObserver(() => renderReadings(Date.now()));
+  if (readings && readingsObserver) readingsObserver.observe(readings, { attributeFilter: ['open'] });
   document.addEventListener('click', click);
   document.addEventListener('visibilitychange', sync);
   render();
@@ -268,6 +278,7 @@ export function installCrossingOutlook() {
     dispose() {
       disposed = true;
       window.clearTimeout(timer);
+      readingsObserver?.disconnect();
       document.removeEventListener('click', click);
       document.removeEventListener('visibilitychange', sync);
       activeVisual = waterAppearance();

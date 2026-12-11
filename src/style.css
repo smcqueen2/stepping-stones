@@ -268,11 +268,23 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .dialog-heading h2 { font: 400 30px/1.1 Georgia, serif; margin: 0; }
 .dialog-heading button { border: 1px solid var(--card-border); background: var(--card); border-radius: 25px; padding: 7px 13px; font-size: 12px; }
 .cards { display: grid; gap: 15px; }
-.three-up { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
 .card { padding: 18px; background: var(--card); border: 1px solid var(--card-border); border-radius: 5px; }
 .card h3 { font-size: 13px; margin: 0 0 10px; }
 .card p:last-child { margin-bottom: 0; }
 .metric { font: 400 29px/1.2 Georgia, serif; margin: 5px 0; }
+.live-readings-dialog { width: min(780px, calc(100% - 24px)); overscroll-behavior: contain; scroll-padding-top: 66px; }
+.live-readings-dialog .dialog-heading { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-block: 8px; margin-bottom: 12px; }
+.reading-assessment { margin: 0 0 18px; }
+.reading-assessment p { margin: 4px 0; }
+.reading-chart { min-width: 0; }
+.reading-chart-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.reading-chart-heading h3 { font: 400 18px/1.25 Georgia, serif; margin: 0; }
+.reading-chart-heading .metric { margin: 0; font-size: 25px; font-variant-numeric: tabular-nums; }
+.reading-chart-meta { display: flex; gap: 1px 14px; flex-wrap: wrap; margin: 4px 0 12px; font-size: 12px; color: var(--muted); }
+.reading-chart-meta p { margin: 0; }
+.reading-chart .level-graph svg { height: clamp(124px, 22dvh, 176px); }
+.reading-chart .level-graph-times, .reading-chart .level-graph-source { font-size: 11px; }
+.reading-chart .level-graph-readings { font-size: 12px; }
 .state { font-weight: 600; margin: 0; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
