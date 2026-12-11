@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import { renderHistoryTimeline } from '../../scripts/history-markup';
 import content from '../../docs/design/historical-timeline/timeline-content.json';
 import { mountHistoryTimeline } from '../../src/lib/history-timeline';
 
 let host: HTMLElement;
-let page: HTMLElement;
 let dispose: () => void;
 let articles: HTMLElement[];
 let offset: number;
@@ -18,9 +18,8 @@ function draw() {
 }
 function scrollTo(y: number) { offset = y; window.dispatchEvent(new Event('scroll')); draw(); }
 beforeEach(() => {
-  document.body.innerHTML = '<section data-page-view="history"><div id="history-content"></div></section>';
-  page = document.querySelector('section')!;
-  host = document.getElementById('history-content')!;
+  document.body.innerHTML = renderHistoryTimeline();
+  host = document.querySelector<HTMLElement>('.history-timeline')!;
   frames = new Map();
   offset = 0;
   reducedMotion = false;
@@ -82,8 +81,7 @@ it('places the milestones in chronological order and ends with the crossing', ()
   expect(dates().at(-1)?.getAttribute('aria-controls')).toBe(finale.id);
   expect(host.querySelector('.history-legend')).toBeNull();
   const link = finale.querySelector('.history-crossing-link');
-  expect(link?.getAttribute('href')).toBe('#top');
-  expect(link?.hasAttribute('data-open-page')).toBe(true);
+  expect(link?.getAttribute('href')).toBe('../');
 });
 
 it('follows actual scroll position in both directions without changing focus or hiding chapters', () => {
@@ -92,13 +90,13 @@ it('follows actual scroll position in both directions without changing focus or 
   scrollTo(800 * 5 + 40);
   expect(active()).toBe(dates()[5]);
   expect(active()!.querySelector('.history-rail-date')!.textContent).toBe(content.milestones[5].shortDate);
-  expect(Number(host.querySelector<HTMLElement>('.history-timeline')!.style.getPropertyValue('--history-progress'))).toBeGreaterThan(5 / (articles.length - 1));
+  expect(Number(host.style.getPropertyValue('--history-progress'))).toBeGreaterThan(5 / (articles.length - 1));
   expect(document.activeElement).toBe(focused);
   scrollTo(800);
   expect(active()).toBe(dates()[1]);
   scrollTo(800 * (articles.length - 1));
   expect(active()).toBe(dates().at(-1));
-  expect(host.querySelector<HTMLElement>('.history-timeline')!.style.getPropertyValue('--history-progress')).toBe('1');
+  expect(host.style.getPropertyValue('--history-progress')).toBe('1');
 });
 
 it('marks the final milestone when the page ends before it reaches the scroll tracking line', () => {
@@ -137,23 +135,19 @@ it('supports vertical keyboard navigation in the rail without intercepting brows
   expect(articles.every(article => vi.mocked(article.scrollIntoView).mock.calls.length === 0)).toBe(true);
 });
 
-it('coalesces scrolling, skips hidden views and cleans up observers and scheduled work', async () => {
+it('coalesces scrolling and cleans up scheduled work while leaving the static chapters in place', () => {
   window.dispatchEvent(new Event('scroll'));
   window.dispatchEvent(new Event('scroll'));
   window.dispatchEvent(new Event('resize'));
   expect(frames.size).toBe(1);
-  page.hidden = true;
   offset = 800 * 7;
-  draw();
-  expect(active()).toBe(dates()[0]);
-  page.hidden = false;
-  await Promise.resolve();
   draw();
   expect(active()).toBe(dates()[7]);
   window.dispatchEvent(new Event('scroll'));
   dispose();
   expect(frames.size).toBe(0);
-  expect(host.childElementCount).toBe(0);
+  expect(host.querySelector<HTMLElement>('.history-rail')!.hidden).toBe(true);
+  expect(host.querySelectorAll('.history-chapter')).toHaveLength(content.milestones.length);
   window.dispatchEvent(new Event('scroll'));
   expect(frames.size).toBe(0);
 });

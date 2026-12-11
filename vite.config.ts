@@ -3,6 +3,7 @@ import { dataEndpoint } from './src/lib/data-source';
 import { reportsEndpoint } from './src/lib/report-contract';
 import { serveLevelHistory } from './workers/data-refresh/src/level-history.ts';
 import type { Connect } from 'vite';
+import { siteEntries, sitePages } from './scripts/site-pages';
 
 function installLevelHistoryPreview(middlewares: Connect.Server) {
   middlewares.use(async (req, res, next) => {
@@ -26,8 +27,12 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const snapshot = new URL(dataEndpoint(env.VITE_DATA_ENDPOINT));
   reportsEndpoint(env.VITE_REPORTS_ENDPOINT);
-  return { base: './',
+  return {
+    base: './',
+    appType: 'mpa',
+    build: { rolldownOptions: { input: siteEntries } },
     plugins: [
+      sitePages(),
       { name: 'level-history-preview', configureServer: server => installLevelHistoryPreview(server.middlewares) },
       {
         name: 'dev-scene-controls',

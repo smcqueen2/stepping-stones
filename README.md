@@ -16,17 +16,19 @@ The landing page is one fixed watercolour scene, with the castle and stepping st
 
 Phone portrait and short landscape windows use a flowing layout so the outlook cannot escape above the header. Main forecast controls have 44-pixel touch targets, supporting copy is larger, and dialog headings keep their Close button visible. Safe-area padding supports phone cutouts, and native input text remains at least 16 pixels on narrow screens.
 
-About and History are separate full page views within the app, using the shared header and a Back to crossing link. Changing views updates the document title, current navigation and heading focus, and supports browser Back/Forward. Their existing hash links still work on direct visits and reloads, including GitHub Pages without server rewrites. The crossing scene remains mounted while hidden, preserving scene settings. History stays mounted after its first visit; its timeline follows the current scroll position.
+About and History are standalone static pages linked from the shared header. History includes all timeline chapters and sources in the delivered HTML. Old `#history` and `#about` links on the crossing page still take visitors to the corresponding page.
 
 The header's **Light/Dark** control starts with the device preference and remembers the visitor's choice. The castle painting follows Ogmore's local lighting cycle.
 
-Readings, forecast and reporting use dialogs. Closing a dialog returns to the page it was opened from. The main crossing overlay links to the report slider. Routes are:
+Readings, forecast and reporting use dialogs on the crossing page. The main crossing overlay links to the report slider. Routes are
 
-- `#live` – current best-guess state and live inputs.
-- `#forecast` – next 24 hours of likely conditions.
-- `#history` – full page illustrated castle/valley timeline, research sources and local folklore.
-- `#about` – full page project introduction.
-- `#report` – submit an anonymous condition observation.
+- `/#live` – current best-guess state and live inputs.
+- `/#forecast` – next 12 hours of likely conditions.
+- `/history/` – illustrated castle and valley timeline, research sources and local folklore.
+- `/about/` – project introduction and data sources.
+- `/#report` – submit an anonymous condition observation.
+
+The production build also generates [a sitemap](https://ogmore-stepping-stones.github.io/sitemap.xml) and a robots.txt file. For search monitoring, add the live URL as a URL-prefix property in [Google Search Console](https://support.google.com/webmasters/answer/9008080) and publish its verification HTML file through `public/`. Once verified, submit `sitemap.xml`. [Bing Webmaster Tools](https://www2.bing.com/webmasters/help/add-and-verify-site-12184f8b) can import the verified property.
 
 States are:
 
@@ -70,7 +72,7 @@ The generator makes one additional bounded marine request; failure omits timing 
 
 ## Castle and valley history
 
-Open **History** in the main navigation. The timeline follows fifteen milestones through the castle, Ewenni Priory, Merthyr Mawr and the stepping-stone crossing, using the archived Living landscape design as its starting point. [Published History page](https://ogmore-stepping-stones.github.io/#history)
+Open **History** in the main navigation. The timeline follows fifteen milestones through the castle, Ewenni Priory, Merthyr Mawr and the stepping-stone crossing, using the archived Living landscape design as its starting point. [Published History page](https://ogmore-stepping-stones.github.io/history/)
 
 All fifteen chapters appear on one continuous page with normal document scrolling. Each painting has a watercolour caption and expandable context, date qualifications and source links. The fixed timeline highlights the current chapter and fills as you scroll. Its dates are jump controls. Arrow keys, Home and End move keyboard focus through them, and Enter or Space opens the chapter. Jumps focus the chapter heading and use instant movement for reduced motion. Passive scrolling leaves keyboard focus alone.
 

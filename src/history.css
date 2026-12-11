@@ -35,7 +35,6 @@
 .history-chapter--finale .history-caption h2 { font-size: clamp(32px, 6.1vw, 70px); text-wrap: balance; }
 .history-chapter--finale .history-summary { max-width: 49ch; margin-inline: auto; font-size: clamp(15px, 1.65vw, 19px); }
 .history-crossing-link { display: inline-grid; align-items: center; min-height: 44px; margin-top: 15px; color: var(--good); font-size: 14px; font-weight: 600; }
-#history-retry { color: var(--ink); background: var(--card); border: 1px solid var(--card-border); border-radius: 3px; padding: 10px 14px; min-height: 44px; font-size: 13px; }
 .history-rail { position: fixed; z-index: 4; top: 50%; right: max(14px, env(safe-area-inset-right)); transform: translateY(-50%); width: 146px; pointer-events: none; }
 .history-rail-heading { color: var(--muted); width: fit-content; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; margin: 0 24px 10px auto; padding: 2px 5px; background: var(--rail-label); }
 .history-rail-date { padding: 2px 4px; border-radius: 3px; background: var(--rail-label); }

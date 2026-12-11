@@ -1,0 +1,34 @@
+    <script>
+      {
+        const preferenceKey = 'ogmore-theme';
+        const root = document.documentElement;
+        let saved;
+        try { saved = localStorage.getItem(preferenceKey); } catch { /* Storage is optional. */ }
+        // Apply the initial theme before the page paints.
+        root.dataset.theme = saved === 'dark' || saved === 'light'
+          ? saved
+          : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+
+        document.addEventListener('DOMContentLoaded', () => {
+          const button = document.getElementById('theme-toggle');
+          const label = button.querySelector('.theme-toggle-label');
+          function updateButton() {
+            const next = root.dataset.theme === 'dark' ? 'Light' : 'Dark';
+            label.textContent = next;
+            button.setAttribute('aria-label', `Switch to ${next} theme`);
+          }
+          updateButton();
+          button.hidden = false;
+          button.addEventListener('click', () => {
+            const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            root.dataset.theme = next;
+            updateButton();
+            try { localStorage.setItem(preferenceKey, next); } catch { /* The theme still works for this visit. */ }
+          });
+        }, { once: true });
+      }
+    </script>
+    <link rel="icon" href="/favicon.ico?v=3" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" href="/favicon-32.png?v=3" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" sizes="180x180" />

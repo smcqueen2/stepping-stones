@@ -3,7 +3,6 @@ import { installSceneLighting } from './lib/scene-lighting';
 import { installSceneWeather } from './lib/scene-weather';
 import { installCrossingOutlook, type OutlookData } from './lib/crossing-outlook';
 import { installNavigation } from './lib/navigation';
-import { installHistoryLoader } from './lib/history-loader';
 import { installCommunityReports } from './lib/community-reports';
 import { dataEndpoint, loadData } from './lib/data-source';
 import { installSceneTiles } from './lib/scene-tiles';
@@ -17,7 +16,6 @@ const historyEndpoint = import.meta.env.DEV ? '/data/levels.json'
 const levelHistory = installLevelHistory(historyEndpoint);
 
 const disposeNavigation = installNavigation();
-const disposeHistory = installHistoryLoader();
 const disposeReports = installCommunityReports();
 const disposeLighting = installSceneLighting();
 const disposeWeather = installSceneWeather();
@@ -141,7 +139,6 @@ import.meta.hot?.dispose(() => {
   disposeNavigation();
   disposeTiles();
   levelHistory.dispose();
-  disposeHistory();
   disposeReports();
   outlook.dispose();
   disposeLighting();
