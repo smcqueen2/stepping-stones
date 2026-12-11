@@ -26,10 +26,14 @@ export interface SnapshotEnv {
 async function readRecord<K extends keyof SnapshotRecords>(env: SnapshotEnv, key: K) {
   // These records are written only by the two typed refresh functions below.
   const snapshot = await env.SNAPSHOTS.get<SnapshotRecords[K]>(key, { type: 'json', cacheTtl: 30 });
-  if (snapshot !== null && (snapshot?.schemaVersion !== 1 || !Number.isFinite(Date.parse(snapshot.refreshedAt)))) {
+  if (snapshot === null) return null;
+  const refreshedAt = Date.parse(snapshot?.refreshedAt);
+  if (snapshot?.schemaVersion !== 1 || !Number.isFinite(refreshedAt) || refreshedAt > Date.now() + 10 * 60_000) {
     throw new Error('Stored snapshot could not be verified');
   }
-  if (snapshot && key === monitoringKey && (!('monitoring' in snapshot) || !snapshot.monitoring?.gauges
+  if (key === snapshotKey && (!('live' in snapshot) || !snapshot.live?.current
+    || !Array.isArray(snapshot.forecast?.hours))) throw new Error('Stored model could not be verified');
+  if (key === monitoringKey && (!('monitoring' in snapshot) || !snapshot.monitoring?.gauges
     || !snapshot.monitoring?.floodWarnings || snapshot.monitoring.schemaVersion !== 1)) throw new Error('Stored monitoring could not be verified');
   return snapshot;
 }
@@ -61,9 +65,19 @@ export async function refreshMonitoringSnapshot(env: SnapshotEnv, { now = new Da
 }
 
 async function readSnapshot(env: SnapshotEnv) {
-  const [model, monitoring] = await Promise.all([readRecord(env, snapshotKey), readRecord(env, monitoringKey)]);
+  const [modelRead, monitoringRead] = await Promise.allSettled([
+    readRecord(env, snapshotKey),
+    readRecord(env, monitoringKey),
+  ]);
+  const model = modelRead.status === 'fulfilled' ? modelRead.value : null;
+  const monitoring = monitoringRead.status === 'fulfilled' ? monitoringRead.value : null;
   const newest = monitoring && (!model || Date.parse(monitoring.refreshedAt) >= Date.parse(model.refreshedAt)) ? monitoring : model;
-  if (!newest) return null;
+  if (!newest) {
+    if (modelRead.status === 'rejected' || monitoringRead.status === 'rejected') {
+      throw new Error('Saved data is unavailable');
+    }
+    return null;
+  }
   return { schemaVersion: 1,
     refreshedAt: newest.refreshedAt,
     config: model?.config ?? config, live: model?.live, forecast: model?.forecast,

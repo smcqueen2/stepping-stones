@@ -34,7 +34,9 @@ Run **Inspect Data Worker** manually on main to check the public route/schedule 
 
 The combined job still used 13 ms CPU at 14:30 UTC, so the model and monitoring builders now run in separate Workers with the same quarter-hour schedule. The monitoring Worker has no workers.dev or preview HTTP route. Both use the existing classic KV namespace; no R2 or extra paid product is introduced. Two Cron Triggers fit the published Free allowance of five per account, subject to other account usage. Shared KV free quotas still apply.
 
-The public endpoint serves hourly predictions from `latest:v1` and warning data from `monitoring:v1`. The jobs update independently. A model failure leaves its prior clock intact while monitoring can still publish. Monitoring keeps its own prior warning cache. Until monitoring writes its first record, warning status is unverified.
+The public endpoint serves hourly predictions from `latest:v1` and warning data from `monitoring:v1`. The jobs update independently. A model failure leaves its prior clock intact while monitoring can still publish. Monitoring keeps its own prior warning cache.
+
+When either saved record is missing, unreadable or fails validation, the endpoint serves the other record with its original timestamps and omits the missing section. If monitoring is missing from the response, the site shows warning status as unverified and can retain a last-known warning already seen in that tab. The endpoint returns HTTP 503 when neither saved record is usable.
 
 New model snapshots omit `live.shortHorizonPrediction`, `config.freshness.severeStaleAfterMinutes` and `config.messaging`. The site uses the hourly forecast, the active freshness threshold and its own user-facing messages. An existing saved model snapshot can still contain these fields until the next model refresh.
 

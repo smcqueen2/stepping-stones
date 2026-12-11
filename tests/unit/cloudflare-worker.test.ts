@@ -1,18 +1,24 @@
 import { refreshModelSnapshot, refreshMonitoringSnapshot, serveSnapshot, snapshotKey, monitoringKey } from '../../workers/data-refresh/src/service.ts';
+import { loadData } from '../../src/lib/data-source';
 import { monitoringFixture, warningFixture } from '../fixtures/monitoring';
 import config from '../../workers/data-refresh/model-config.json';
 
 const now = new Date('2026-11-08T08:00:00Z');
 const earlier = '2026-11-08T07:30:00Z';
-function initial() {
-  return { schemaVersion: 1, refreshedAt: earlier, config,
-    live: { generatedAt: earlier, current: { state: 'Likely Passable' } },
-    forecast: { generatedAt: earlier, hours: [] } };
+function initial(refreshedAt = earlier) {
+  return { schemaVersion: 1, refreshedAt, config,
+    live: { generatedAt: refreshedAt, current: { state: 'Likely Passable' },
+      freshness: { generatedAt: refreshedAt }, sourceStations: [] },
+    forecast: { generatedAt: refreshedAt, hours: [] } };
 }
 function monitorRecord() { return { schemaVersion: 1, refreshedAt: earlier, monitoring: monitoringFixture(now.getTime()) }; }
 function environment(model: unknown = null, monitoring: unknown = null) {
   const records = new Map([[snapshotKey, structuredClone(model)], [monitoringKey, structuredClone(monitoring)]]);
-  const get = vi.fn(async (key: string) => structuredClone(records.get(key) ?? null));
+  const get = vi.fn(async (key: string) => {
+    const record = records.get(key);
+    if (record instanceof Error) throw record;
+    return structuredClone(record ?? null);
+  });
   return { get, ALLOWED_ORIGINS: 'https://smcqueen2.github.io', NRW_API_KEY: 'fixture-only-private-key', records, SNAPSHOTS: {
     get: async <T>(key: string) => await get(key) as T | null,
     put: vi.fn(async (key: string, body: string) => { records.set(key, JSON.parse(body)); }),
@@ -43,7 +49,7 @@ it('retains separate active warnings when the model record refreshes', async () 
   previous.monitoring.floodWarnings = { status: 'available', attemptedAt: earlier, checkedAt: earlier,
     warnings: [warningFixture(now.getTime())] };
   const env = environment(initial(), previous);
-  await refreshModelSnapshot(env, { now, model: vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: [] } }) });
+  await refreshModelSnapshot(env, { now, model: vi.fn().mockResolvedValue(initial(now.toISOString())) });
   expect(env.get).not.toHaveBeenCalled();
   expect(env.records.get(snapshotKey)).not.toHaveProperty('monitoring');
   expect(env.records.get(monitoringKey)).toEqual(previous);
@@ -54,12 +60,14 @@ it('retains separate active warnings when the model record refreshes', async () 
 
 it('refreshes the model independently even if the monitoring record is malformed', async () => {
   const old = initial(); const env = environment(old, { schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
-  const model = vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: [] } });
+  const model = vi.fn().mockResolvedValue(initial(now.toISOString()));
   await refreshModelSnapshot(env, { now, model });
   expect(env.get).not.toHaveBeenCalled();
   expect(env.records.get(snapshotKey)).toMatchObject({ refreshedAt: now.toISOString() });
   expect(env.records.get(monitoringKey)).toEqual({ schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
-  expect((await serveSnapshot(request(), env)).status).toBe(503);
+  const response = await serveSnapshot(request(), env);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(initial(now.toISOString()));
 });
 
 it('writes only the monitoring record and restores the last warning from its own prior snapshot', async () => {
@@ -101,7 +109,7 @@ it('publishes a new warning even when the independent model job fails, without r
 it('keeps the previous monitoring and warning clocks when monitoring fails while the model updates', async () => {
   const previous = monitorRecord(); const env = environment(initial(), previous);
   await expect(refreshMonitoringSnapshot(env, { now, monitoring: vi.fn().mockRejectedValue(new Error('monitoring down')) })).rejects.toThrow('monitoring down');
-  await refreshModelSnapshot(env, { now, model: vi.fn().mockResolvedValue({ live: { generatedAt: now.toISOString() }, forecast: { hours: [] } }) });
+  await refreshModelSnapshot(env, { now, model: vi.fn().mockResolvedValue(initial(now.toISOString())) });
   const result = await (await serveSnapshot(request(), env)).json();
   expect(result.monitoring).toEqual(previous.monitoring);
   expect(result.refreshedAt).toBe(now.toISOString());
@@ -146,12 +154,46 @@ it('can publish monitoring without a model, but returns unavailable when neither
   expect(result.live).toBeUndefined(); expect(result.config).toEqual(config);
 });
 
-it('returns a generic unavailable response for unreadable or malformed records instead of assuming no warning', async () => {
-  const env = environment(initial(), { schemaVersion: 1, refreshedAt: earlier, monitoring: {} });
-  expect((await serveSnapshot(request(), env)).status).toBe(503);
-  env.get.mockRejectedValueOnce(new Error('private internal detail'));
-  const failed = await serveSnapshot(request(), env);
-  expect(failed.status).toBe(503); expect(await failed.text()).not.toContain('private internal detail');
+it('keeps the model available and leaves warnings unverified when monitoring storage cannot be read', async () => {
+  const savedModel = initial();
+  const env = environment(savedModel, new SyntaxError('private internal detail'));
+  const response = await serveSnapshot(request(), env);
+  expect(response.status).toBe(200);
+  expect(await response.clone().json()).toEqual(savedModel);
+  const { live, forecast, monitoring } = await loadData({
+    endpoint: request().url, signal: new AbortController().signal, fetcher: async () => response,
+  });
+  expect(live).toEqual({ status: 'fulfilled', value: savedModel.live });
+  expect(forecast).toEqual({ status: 'fulfilled', value: savedModel.forecast });
+  expect(monitoring.status).toBe('rejected');
+});
+
+it.each([
+  ['unreadable', new SyntaxError('private internal detail')],
+  ['malformed', { schemaVersion: 1, refreshedAt: now.toISOString(), live: {}, forecast: {} }],
+  ['future-dated', initial('2099-01-01T00:00:00Z')],
+])('keeps local readings and official warnings available with a %s model record', async (_name, savedModel) => {
+  const savedMonitoring = monitorRecord();
+  savedMonitoring.monitoring.floodWarnings = {
+    status: 'available', attemptedAt: earlier, checkedAt: earlier, warnings: [warningFixture(now.getTime())],
+  };
+  const response = await serveSnapshot(request(), environment(savedModel, savedMonitoring));
+  expect(response.status).toBe(200);
+  expect(await response.clone().json()).toEqual({ ...savedMonitoring, config });
+  const { live, forecast, monitoring } = await loadData({
+    endpoint: request().url, signal: new AbortController().signal, fetcher: async () => response,
+  });
+  expect(live.status).toBe('rejected');
+  expect(forecast.status).toBe('rejected');
+  expect(monitoring).toEqual({ status: 'fulfilled', value: savedMonitoring.monitoring });
+});
+
+it('returns a generic 503 when no readable record remains', async () => {
+  const corruptModel = { schemaVersion: 1, refreshedAt: earlier };
+  const failed = await serveSnapshot(request(), environment(corruptModel, new Error('private internal detail')));
+  expect(failed.status).toBe(503);
+  expect(await failed.json()).toEqual({ error: 'Saved data is unavailable' });
+  expect((await serveSnapshot(request(), environment(null, new Error('KV unavailable')))).status).toBe(503);
 });
 
 it('rejects unapproved origins and public refresh/write paths, and supports HEAD/preflight', async () => {
