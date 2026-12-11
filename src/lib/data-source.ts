@@ -1,4 +1,5 @@
 import type { ConfigPayload, ForecastPayload, LivePayload, MonitoringPayload } from './types';
+import { parseConfig, parseForecast, parseLive, parseMonitoring, snapshotSections } from './snapshot-contract';
 
 type DataResults = {
   live: PromiseSettledResult<LivePayload>;
@@ -22,14 +23,8 @@ export function dataEndpoint(value?: string): string {
   return url.href;
 }
 
-const valid = {
-  live: (value: any) => Boolean(value?.freshness && value?.current && Array.isArray(value?.sourceStations)),
-  forecast: (value: any) => Array.isArray(value?.hours),
-  config: (value: any) => typeof value?.freshness?.staleAfterMinutes === 'number',
-  monitoring: (value: any) => Boolean(value?.schemaVersion === 1 && value?.gauges && value?.floodWarnings),
-};
-function part<T>(value: unknown, check: (value: any) => boolean): PromiseSettledResult<T> {
-  return check(value) ? { status: 'fulfilled', value: value as T }
+function part<T>(value: T | undefined): PromiseSettledResult<T> {
+  return value !== undefined ? { status: 'fulfilled', value }
     : { status: 'rejected', reason: new Error('Data section unavailable') };
 }
 
@@ -38,12 +33,10 @@ export async function loadData({ endpoint, signal, fetcher = fetch }: {
 }): Promise<DataResults> {
   const response = await fetcher(endpoint, { cache: 'no-store', signal, credentials: 'omit' });
   if (!response.ok) throw new Error('Data request failed: ' + response.status);
-  const snapshot = await response.json();
-  const refreshed = Date.parse(snapshot?.refreshedAt);
-  if (snapshot?.schemaVersion !== 1 || !Number.isFinite(refreshed) || refreshed > Date.now() + 10 * 60000) {
-    throw new Error('Snapshot could not be verified');
-  }
+  const body: unknown = await response.json();
+  const now = Date.now();
+  const snapshot = snapshotSections(body, now);
   // One request returns the latest saved sections; their data clocks expire independently.
-  return { live: part(snapshot.live, valid.live), forecast: part(snapshot.forecast, valid.forecast),
-    config: part(snapshot.config, valid.config), monitoring: part(snapshot.monitoring, valid.monitoring) };
+  return { live: part(parseLive(snapshot.live, now)), forecast: part(parseForecast(snapshot.forecast, now)),
+    config: part(parseConfig(snapshot.config)), monitoring: part(parseMonitoring(snapshot.monitoring, now)) };
 }

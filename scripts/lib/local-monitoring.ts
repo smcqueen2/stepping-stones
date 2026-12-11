@@ -1,19 +1,16 @@
 import type { LevelPoint, LocalGauge } from '../../src/lib/types.ts';
+import { localGaugeIdentity } from '../../src/lib/local-monitoring.ts';
 import { asArray, asRecord, type FetchJson } from './provider-json.ts';
 import { createTimestampParser, gaugeSeries, recentLevels } from './recent-levels.ts';
 import { linearTrendPerHour } from './forecast-model.ts';
 
-export const LOCAL_STATIONS = {
-  ewenny: { stationId: 4099, parameterId: 64, name: 'Ewenny at Keepers Lodge' },
-  downstream: { stationId: 4115, parameterId: 112, name: 'Ogmore at Penybont' },
-};
+export { LOCAL_STATIONS } from '../../src/lib/local-monitoring.ts';
 const base = 'https://rivers-and-seas.naturalresources.wales';
 
 /** Reuse the existing NRW JSON transport and series parser; never substitute another station's zero. */
 export async function fetchLocalGauge(spec: Pick<LocalGauge, 'stationId' | 'parameterId' | 'name'>, fetchJson: FetchJson,
   now = new Date(), parseTime = createTimestampParser()): Promise<LocalGauge> {
-  const identity = { ...spec, unit: 'm', datum: 'unspecified', source: 'NRW',
-    sourceUrl: `${base}/Station/${spec.stationId}` } as const;
+  const identity = localGaugeIdentity(spec);
   try {
     const station = asRecord(await fetchJson(`${base}/Station/GetData/${spec.stationId}?includeStationParameters=true`));
     const parameter = asArray(station?.parameters)?.map(asRecord).find(item => item?.id === spec.parameterId

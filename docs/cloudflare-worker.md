@@ -38,6 +38,8 @@ The public endpoint serves hourly predictions from `latest:v1` and warning data 
 
 When either saved record is missing, unreadable or fails validation, the endpoint serves the other record with its original timestamps and omits the missing section. If monitoring is missing from the response, the site shows warning status as unverified and can retain a last-known warning already seen in that tab. The endpoint returns HTTP 503 when neither saved record is usable.
 
+The browser validates live conditions, forecast rows, model configuration and monitoring independently as it reads the snapshot. An invalid optional history or tide timing can be omitted while the current estimate remains available. Within monitoring, invalid gauge readings and unverified warnings are handled independently.
+
 New model snapshots omit `live.shortHorizonPrediction`, `config.freshness.severeStaleAfterMinutes` and `config.messaging`. The site uses the hourly forecast, the active freshness threshold and its own user-facing messages. An existing saved model snapshot can still contain these fields until the next model refresh.
 
 `NRW_API_KEY` belongs on **stepping-stones-monitoring**. The hosted diagnostic reports whether the Worker has the encrypted binding. Rotate the key on the monitoring Worker and [verify the next refresh](nrw-monitoring.md#nrw-key-setup-and-rotation).

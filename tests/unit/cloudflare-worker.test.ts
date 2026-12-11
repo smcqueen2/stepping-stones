@@ -1,15 +1,13 @@
 import { refreshModelSnapshot, refreshMonitoringSnapshot, serveSnapshot, snapshotKey, monitoringKey } from '../../workers/data-refresh/src/service.ts';
 import { loadData } from '../../src/lib/data-source';
+import { modelFixture } from '../fixtures/model';
 import { monitoringFixture, warningFixture } from '../fixtures/monitoring';
 import config from '../../workers/data-refresh/model-config.json';
 
 const now = new Date('2026-11-08T08:00:00Z');
 const earlier = '2026-11-08T07:30:00Z';
 function initial(refreshedAt = earlier) {
-  return { schemaVersion: 1, refreshedAt, config,
-    live: { generatedAt: refreshedAt, current: { state: 'Likely Passable' },
-      freshness: { generatedAt: refreshedAt }, sourceStations: [] },
-    forecast: { generatedAt: refreshedAt, hours: [] } };
+  return { schemaVersion: 1, refreshedAt, config, ...modelFixture(Date.parse(refreshedAt)) };
 }
 function monitorRecord() { return { schemaVersion: 1, refreshedAt: earlier, monitoring: monitoringFixture(now.getTime()) }; }
 function environment(model: unknown = null, monitoring: unknown = null) {

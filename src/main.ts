@@ -43,22 +43,20 @@ async function refreshData(): Promise<void> {
     const results = await loadData({ endpoint: snapshotEndpoint, signal: dataRequest.signal });
     if (disposed) return;
     const { live, forecast, config, monitoring } = results;
-    if (live.status === 'fulfilled' && live.value?.freshness && live.value?.current && Array.isArray(live.value?.sourceStations)) {
+    if (live.status === 'fulfilled') {
       data.live = live.value;
-      levelHistory.setTideSource(live.value.sourceStations.find(station => station?.role === 'tide'));
+      levelHistory.setTideSource(live.value.sourceStations.find(station => station.role === 'tide'));
     }
-    if (forecast.status === 'fulfilled' && Array.isArray(forecast.value?.hours)) data.forecast = forecast.value;
-    if (config.status === 'fulfilled' && typeof config.value?.freshness?.staleAfterMinutes === 'number') data.config = config.value;
-    const monitoringValid = monitoring.status === 'fulfilled' && monitoring.value?.schemaVersion === 1
-      && monitoring.value?.gauges && monitoring.value?.floodWarnings;
-    if (monitoringValid && monitoring.status === 'fulfilled') {
+    if (forecast.status === 'fulfilled') data.forecast = forecast.value;
+    if (config.status === 'fulfilled') data.config = config.value;
+    if (monitoring.status === 'fulfilled') {
       data.monitoring = monitoring.value;
       const periods = chartWarningPeriods(monitoring.value.warningPeriods);
       data.warningPeriods = periods;
       levelHistory.setWarningPeriods(periods);
     }
-    data.monitoringUpdateFailed = !monitoringValid;
-    data.updateFailed = Object.values(results).some(result => result.status === 'rejected') || !monitoringValid;
+    data.monitoringUpdateFailed = monitoring.status === 'rejected';
+    data.updateFailed = Object.values(results).some(result => result.status === 'rejected');
     outlook.setData(data);
   } catch {
     if (!disposed) outlook.setData({ ...data, updateFailed: true, monitoringUpdateFailed: true });

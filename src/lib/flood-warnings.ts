@@ -15,11 +15,14 @@ const recordedClearances = warningHistory.map(period => ({
   areaName: areas.find(area => area.id === period.areaId)!.name,
   headline: `NRW ${names[period.severity - 1]} cleared`,
 }));
-const time = (value: unknown, now: number) => typeof value === 'string' && /(Z|[+-]\d{2}:\d{2})$/i.test(value)
+const time = (value: unknown, now: number): value is string => typeof value === 'string' && /(Z|[+-]\d{2}:\d{2})$/i.test(value)
   && Number.isFinite(Date.parse(value)) && Date.parse(value) <= now + 10 * 60000;
-function validSnapshot(snapshot: WarningSnapshot | undefined, now: number): snapshot is WarningSnapshot {
-  if (!snapshot || !time(snapshot.checkedAt, now) || !Array.isArray(snapshot.warnings) || snapshot.warnings.length > areas.length) return false;
-  const ids = new Set();
+function validSnapshot(value: unknown, now: number): value is WarningSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const snapshot = value as Partial<WarningSnapshot>;
+  if (!time(snapshot.checkedAt, now) || !Array.isArray(snapshot.warnings) || snapshot.warnings.length > areas.length) return false;
+  const checkedAt = Date.parse(snapshot.checkedAt);
+  const ids = new Set<string>();
   return snapshot.warnings.every(warning => {
     const area = areas.find(item => item.id === warning?.areaId);
     if (!area || ids.has(area.id) || warning.scope !== area.scope || warning.areaName !== area.name
@@ -30,11 +33,26 @@ function validSnapshot(snapshot: WarningSnapshot | undefined, now: number): snap
       || (warning.tidal !== null && typeof warning.tidal !== 'boolean') || !time(warning.raisedAt, now)
       || !time(warning.updatedAt, now) || !time(warning.severityChangedAt, now)
       || (warning.severity === 4 && Date.parse(warning.severityChangedAt) > now)
-      || Date.parse(warning.updatedAt) > Date.parse(snapshot.checkedAt) + 10 * 60000
+      || Date.parse(warning.updatedAt) > checkedAt + 10 * 60000
       || warning.sourceUrl !== officialWarningUrl(area.id)) return false;
     ids.add(area.id);
     return true;
   });
+}
+
+export function parseFloodWarnings(value: unknown, now: number): FloodWarnings | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const data = value as Partial<FloodWarnings>;
+  const attemptedAt = data.attemptedAt;
+  if (!time(attemptedAt, now)) return undefined;
+  if (data.status === 'available' && validSnapshot(value, now)) {
+    return { status: 'available', attemptedAt, checkedAt: value.checkedAt, warnings: value.warnings };
+  }
+  if (data.status === 'unavailable' && typeof data.reason === 'string' && data.reason) {
+    const lastKnown = validSnapshot(data.lastKnown, now) ? data.lastKnown : undefined;
+    return { status: 'unavailable', attemptedAt, reason: data.reason, ...(lastKnown ? { lastKnown } : {}) };
+  }
+  return undefined;
 }
 
 /** An older deployment/cache must not erase a newer warning already seen by this tab. */
