@@ -210,8 +210,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .scene-weather-status { font-size: 11px; color: var(--muted); margin: 16px 0 0; }
 .scene-water-controls { display: grid; gap: 10px; }
 .scene-water-status { width: 100%; font-size: 12px; color: var(--muted); margin: 4px 0 0; }
-.site-footer { padding: 15px 25px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 22px; font-size: 11px; color: var(--muted); }
+.site-footer { padding: 15px 25px; color: var(--muted); }
 .site-footer p { margin: 0; }
+.crossing-guide { max-width: 100ch; font-size: 14px; line-height: 1.55; }
+.site-footer-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 22px; margin-top: 8px; font-size: 11px; }
 .app-dialog { width: min(700px, calc(100% - 32px)); max-height: min(85dvh, 900px); overflow: auto; border: 0; border-radius: 7px; background: var(--bg); color: var(--ink); padding: 26px; box-shadow: 0 24px 80px rgb(var(--shadow) / .33); }
 .forecast-dialog .dialog-heading { margin-bottom: 0; }
 .forecast-context { margin: 4px 0 16px; }
@@ -398,7 +400,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .scene-settings summary::before { content: '+'; font-size: 16px; margin-right: 2px; }
   .scene-settings[open] summary::before { content: '−'; }
   .scene-weather-status { font-size: 12px; }
-  .site-footer { padding: 16px max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); font-size: 12px; }
+  .site-footer { padding: 16px max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  .site-footer-meta { font-size: 12px; }
   .app-dialog { padding: 20px; max-height: calc(100dvh - 24px); }
   .dialog-heading { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-block: 8px; gap: 12px; }
   .dialog-heading h2 { font-size: 27px; }
